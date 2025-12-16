@@ -6,21 +6,33 @@
 
 ## Images
 
-Landing Page
+Login Page
 
-![Recipe Genie Demo](/project1.png)
+![Recipe Genie Demo](/img1.png)
 
-Recipe Generator
+SignUp Page 
 
-![Recipe Genie Demo](/project2.png)
+![Recipe Genie Demo](/img2.png)
+
+Landing Page 
+
+![Recipe Genie Demo](/img3.png)
+
+Generate Recipe Page 
+
+![Recipe Genie Demo](/img4.png)
+
+Saved Recipes Page 
+
+![Recipe Genie Demo](/img5.png)
 
 About Page
 
-![Recipe Genie Demo](/project3.png)
+![Recipe Genie Demo](/img6.png)
 
 Contact Page
 
-![Recipe Genie Demo](/project4.png)
+![Recipe Genie Demo](/img7.png)
 
 
 
