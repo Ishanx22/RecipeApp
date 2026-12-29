@@ -12,7 +12,7 @@ There are two paths. For saved meals, the backend loads up to 100 recent recipes
 
 For a new meal, the server constructs a prompt and checks an account-specific Redis key. Concurrent identical calls share one promise. The provider has bounded retries and timeouts. A successful HTTP response still needs parsing, schema validation and constraint checks. I never treat model estimates as verified nutrition. If Redis fails the provider remains usable. If MongoDB fails readiness reports unavailable.
 
-I measured performance with synthetic recipes and an injected 40 ms provider. The median warm cache path took 0.476 ms compared with 44.081 ms for misses locally. That isolates cache behaviour from model variability. I also checked query plans, ran a real-browser flow and tested the non-root container. For multiple replicas I would revisit process-local coordination and introduce shared limits before increasing traffic.
+I measured performance with synthetic recipes and an injected 40 ms provider. The median warm cache path took 0.566 ms compared with 44.668 ms for misses locally. That isolates cache behaviour from model variability. I also checked query plans, ran a real-browser flow and tested the non-root container. For multiple replicas I would revisit process-local coordination and introduce shared limits before increasing traffic.
 
 ## Walkthrough
 
@@ -35,7 +35,7 @@ Start at frontend/src/App.jsx for session initialization, then Kitchen.jsx for g
 13. **Why check Origin alongside CORS?** Browsers may send requests whose response is unreadable. The server rejects foreign origins on writes and uses Strict cookies.
 14. **How do you mitigate prompt injection?** Accept constrained fields, separate the system message, disable tool use and validate outputs. Natural-language instructions can still influence generation.
 15. **What happens on malformed JSON?** Reject the response before writing Redis. The client receives a safe error and can retry manually.
-16. **Which errors retry?** Transient transport failures and selected HTTP statuses including 429 and 503. There are at most three attempts. Aborts fail immediately.
+16. **Which errors retry?** Transient transport failures and selected HTTP statuses including 429 and 503. There are at most three attempts. A first timeout can retry within a 65-second deadline. A client cancellation stops that subscription.
 17. **Why jitter?** Simultaneous failures can cause synchronized retries. Randomized delay spreads the next attempts.
 18. **How is Retry-After handled?** Parse seconds or HTTP date. Use at least that delay within the short wait budget, otherwise surface the retry interval.
 19. **What if Redis fails?** Reads and writes are best effort. Readiness indicates degradation and a miss can still reach the provider.
@@ -54,8 +54,15 @@ Start at frontend/src/App.jsx for session initialization, then Kitchen.jsx for g
 32. **What is the main consistency risk?** Two tabs updating the same shopping array can lose changes. Add optimistic version checks or atomic per-item operations.
 33. **What would you improve first?** Monitor validation rejection reasons without logging user input. Use that evidence to improve ingredient normalization and provider compatibility.
 
+34. **How does Genie retrieve context?** It reads the authenticated user’s preferences and recent conversation, scopes the active recipe by owner and ranks recent saved recipes when relevant. The suggested saved-meals question bypasses the model.
+35. **What prevents chat from mutating data?** The model returns validated text and optional food items with no tools. A user must confirm the shopping update through the ordinary authenticated settings route.
+36. **How do you handle clear-versus-reply races?** A conditional write checks the conversation version. Clearing increments that version, so a delayed provider result cannot restore deleted turns.
+37. **Why use two timeout limits?** Per-attempt timeouts let the free router choose a different provider. The overall deadline bounds retries. Shared requests use reference-counted cancellation.
+38. **How are links revoked?** Remove the random token from the owned document. Future public lookups fail, but previously copied text remains outside the application’s control.
+39. **How does the timer resume?** The browser stores an absolute deadline and a step index scoped to the account and recipe revision. Reopening derives remaining seconds from the current clock.
+
 ## Resume bullets
 
 - Built a React 19 and Express 5 recipe assistant with owner-scoped MongoDB queries, JWT cookie sessions and explainable pantry recommendations.
 - Implemented Redis caching and in-process request coalescing, reducing 20 concurrent identical requests to one mocked provider call in a local benchmark.
-- Reduced initial production JavaScript by 55.5% and verified 21 backend tests, two Playwright tests and a non-root Docker smoke test.
+- Reduced initial production JavaScript by 55.1% and verified 25 backend tests, four Playwright tests and a non-root Docker smoke test.

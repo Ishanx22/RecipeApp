@@ -14,13 +14,19 @@ Send JSON to the same origin. Use the session cookie returned by registration or
 | POST /api/generate | Ingredient array and optional constraints. Returns recipe and cached |
 | POST /api/generate/:id | Owned source, action and optional servings. Returns unsaved variation |
 | POST /api/recipes | Recipe object. Returns 201 with recipe including _id |
-| GET /api/recipes | page 1–1000, limit 1–50, q title prefix, favorite=true, diet, sort recent/oldest/title. Returns recipes, total, page, limit |
+| GET /api/recipes | page 1–1000, limit 1–50, q title prefix, favorite=true, diet, ingredient, minutes, difficulty, cuisine, sort recent/oldest/title. Returns recipes, total, page, limit |
 | GET /api/recipes/:id | Full owned recipe |
 | PATCH /api/recipes/:id | Full recipe content or only favorite boolean |
 | DELETE /api/recipes/:id | 204 on success |
 | POST /api/recipes/recommendations | ingredients array. Returns recommendations with recipe, match, reasons, points and substitutions |
+| GET /api/recipes/dashboard | Private total, five recent favourites and up to four recent uncached generations |
+| GET /api/assistant | Current account’s last 24 question and answer pairs |
+| POST /api/assistant | question (1–600 characters), optional recipeId, draft and pantry. Returns turn with answer and optional shopping items. 15 requests per account per 15 minutes |
+| DELETE /api/assistant | Clear the conversation and invalidate in-flight writes, 204 |
+| POST /api/share/:id | Owner only. Send enabled true to issue a new link or false to revoke. Returns share token or null |
+| GET /api/share/:token | Public read-only projection. Unknown or revoked links return 404 |
 
-All kitchen endpoints and both me endpoints require authentication. Usernames contain 3–32 letters, digits or underscores. Registration needs at least ten password characters.
+Except for public share reads, all kitchen endpoints and both me endpoints require authentication. Usernames contain 3–32 letters, digits or underscores. Registration needs at least ten password characters.
 
 ## Generation example
 
@@ -36,3 +42,9 @@ Common statuses include 400 validation, 401 expired or absent session, 403 origi
 
 
 [OpenAPI 3.1 request specification](openapi.json) is generated with `node backend/scripts/openapi.js`. Runtime refinements such as the bcrypt byte limit still apply.
+
+## Preferences and pantry
+
+The wire value Any means no preference. Diet accepts Any, Omnivore, Vegetarian, Vegan, Eggetarian, Pescatarian or Jain. Optional proteins are Chicken, Eggs, Fish, Seafood, Mutton and Other meats. The goal string is independent of dietary restrictions. Use allergies and exclude arrays for foods to avoid. An expiry entry has item (the exact pantry string) and day (ISO date). Checked shopping names are stored in checked. A PATCH replaces only the supplied settings fields.
+
+Public URLs use /share/:token in the SPA. Treat tokens as private until intentionally shared. A recipe edit changes the public view. Chat can propose items but only the separate settings PATCH saves them.

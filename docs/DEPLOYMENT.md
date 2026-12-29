@@ -30,7 +30,7 @@ Use new, project-specific accounts or workspaces with **no payment method**. Sto
 
 ## Deployment checklist
 
-1. Publish the reviewed branch to your repository when ready. Connect Render to that branch. Review [Blueprint configuration](https://render.com/docs/blueprint-spec) in render.yaml. Use the Free plan and keep automatic deploys off.
+1. Publish the reviewed branch to your repository when ready. Connect Render to main once merged. Review [Blueprint configuration](https://render.com/docs/blueprint-spec) in render.yaml. Use the Free plan and keep automatic deploys off.
 2. Create a new Atlas M0 cluster, database and dedicated readWrite database user. Restrict network access to the hosting region's outbound addresses. Avoid global allowlists. Store the encoded connection string only in the host secret manager.
 3. Supply a new JWT secret and the final HTTPS APP_ORIGIN. If the generated host differs, update it before signing in. Never copy local environment files into the image. Confirm the proxy chain prevents clients spoofing the IP used for rate limits.
 4. Add an optional dedicated Upstash TLS connection and an OpenRouter key from a free-only account through the service dashboard. Keep the public demo key disabled until abuse controls and quota monitoring are reviewed. Provider prompts include ingredients, preferences and recipe content for variations.
@@ -43,7 +43,7 @@ For local verification run the build and smoke commands in the README. The smoke
 
 - [ ] Sign in to GitHub with access to Ishanx22/RecipeApp. Connect only this repository to a free Render workspace. No GitHub Actions secrets are required.
 - [ ] Create a separate [Atlas Free account or project](https://www.mongodb.com/company/blog/product-release-announcements/free-your-genius-on-mongodb-atlas-free-tier). Select M0. Create a database user restricted to readWrite on recipegenie_v2 and put that database name in MONGO_URI. Allow only the Render service outbound ranges. Never reuse SignalOps resources.
-- [ ] Review render.yaml and select the published feature branch in Render. Confirm Dockerfile.backend, free compute, no persistent disk, no paid add-ons and manual deployments. The service name may need to be unique. Supply APP_ORIGIN as the actual HTTPS origin without a path. If the service hostname or egress addresses are assigned after creation, update the origin and allowlist before retrying the first deploy.
+- [ ] Review render.yaml and select main after the reviewed changes are merged in Render. Confirm Dockerfile.backend, free compute, no persistent disk, no paid add-ons and manual deployments. The service name may need to be unique. Supply APP_ORIGIN as the actual HTTPS origin without a path. If the service hostname or egress addresses are assigned after creation, update the origin and allowlist before retrying the first deploy.
 - [ ] Generate JWT_SECRET with a password manager as 64 random hexadecimal characters. Store it and MONGO_URI only in Render's environment settings. Render supplies PORT. The blueprint supplies NODE_ENV, AI_MODEL and TRUST_PROXY_HOPS. CACHE_TTL can stay unset.
 - [ ] For AI generation create a dedicated free OpenRouter account and key. Set OPENROUTER_API_KEY only after checking [free limits](https://openrouter.ai/docs/api_reference/limits). Keep purchases and automatic top-ups disabled. Leave the key absent for a demo without generation.
 - [ ] Optional caching requires a separate card-free Upstash account and free Redis database. Use the rediss connection URL for REDIS_URL. Otherwise omit the variable.
