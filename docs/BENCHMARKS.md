@@ -4,13 +4,13 @@ Darwin arm64, Node 22.20.0, Docker Desktop with MongoDB 7 and Redis 7, local loo
 
 | Operation | Samples | Concurrency | Median ms | P95 ms |
 | --- | ---: | ---: | ---: | ---: |
-| Rank 100 recipes | 30 | 1 | 0.586 | 0.817 |
-| Rank 1,000 | 30 | 1 | 4.409 | 5.016 |
-| Rank 10,000 | 30 | 1 | 47.007 | 54.536 |
-| Redis miss, simulated 40 ms provider | 30 | 1 | 44.668 | 47.188 |
-| Redis hit | 30 | 1 | 0.566 | 1.294 |
-| Same cold key, one burst | 20 | 20 | 44.864 | 45.061 |
-| Supertest HTTP liveness | 100 | 5 | 2.260 | 7.828 |
+| Rank 100 recipes | 30 | 1 | 0.563 | 0.749 |
+| Rank 1,000 | 30 | 1 | 4.252 | 5.021 |
+| Rank 10,000 | 30 | 1 | 46.495 | 51.614 |
+| Redis miss, simulated 40 ms provider | 30 | 1 | 43.471 | 45.033 |
+| Redis hit | 30 | 1 | 0.907 | 1.223 |
+| Same cold key, one burst | 20 | 20 | 43.003 | 43.284 |
+| Supertest HTTP liveness | 100 | 5 | 2.197 | 7.240 |
 
 Nearest-rank percentiles use performance.now around each operation. Ranking uses six ingredient strings per recipe, three available items and one warm-up per size. It excludes database access. The API bounds candidate retrieval to 100. The cache test runs the generation service with real local Redis and an injected timer. Thirty distinct misses made 30 calls, warm repeats made zero and the concurrent burst made one. No inference latency or public throughput is implied. HTTP timings include Supertest overhead and exclude authentication and database work.
 
@@ -20,7 +20,11 @@ For 1,000 synthetic rows under one owner, the recent-first query returned 20, ex
 
 ## Frontend
 
-Run npm ci and npm run build inside frontend at checkpoint ecb5bfc and the current branch in separate checkouts. Vite 7.3.8 reported 552.98 kB initial minified JS (185.59 gzip) before and 248.13 kB (80.73 gzip) after, a 55.1% reduction before compression. Kitchen loads separately at 31.35 kB (10.64 gzip), plus a shared 0.35 kB printer icon chunk. Images, fonts and CSS are excluded. Against the previous merged release (246.29 kB), this adds 1.84 kB of initial JS. The previous 100-recipe median was 0.294 ms. The additional dietary checks increase CPU work. No improvement in ranking speed is claimed.
+Run npm ci and npm run build inside frontend at checkpoint ecb5bfc and the current branch in separate checkouts. Vite 7.3.8 reported 552.98 kB initial minified JS (185.59 gzip) before and 246.04 kB (79.96 gzip) after, a 55.5% reduction before compression. Vite also emitted the lazy Kitchen chunk at 31.42 kB (10.96 gzip) and a shared Photo chunk at 2.17 kB (1.29 gzip). Images, fonts and CSS are excluded. Compared with e71c2b1, initial JS decreased by 2.09 kB. Kitchen alone grew from 31.35 kB to 31.42 kB. The authenticated route also loads Photo.
+
+The prior run at e71c2b1 measured 0.566 ms for median cache hits and 0.586 ms for ranking 100 recipes. Warm hits were slower in this run at 0.907 ms. These small samples cannot establish a cause. The earlier merged release ranked 100 recipes in 0.294 ms before the expanded preference checks.
+
+Two separate live free-router requests succeeded during development. The server recorded 7.864 seconds for generation and 3.877 seconds for a contextual follow-up. Each used one provider attempt. These are individual observations with synthetic inputs, excluded from the tables.
 
 ## Offline checks
 

@@ -6,13 +6,13 @@ I built a recipe assistant where users can generate meals or find what they can 
 
 ## Two minutes
 
-Recipe Genie starts with a practical question. What can I cook with what I have? The React client collects ingredients, dietary preferences, time and servings. Express validates these fields and derives ownership from an HttpOnly JWT. MongoDB stores each recipe as a document, so ingredients and instructions can be retrieved together. Profile settings include bounded pantry and planning lists.
+Recipe Genie starts with a practical question. What can I cook with what I have? The React client collects ingredients, dietary preferences, time and servings. Express validates these fields and derives ownership from an HttpOnly JWT. MongoDB stores each recipe as a document, so ingredients and instructions can be retrieved together. Profile settings include dietary constraints, protein choices and cooking defaults.
 
 There are two paths. For saved meals, the backend loads up to 100 recent recipes, normalizes quantities and aliases and compares ingredient sets. It filters incompatible labels and exclusions, then combines coverage, missing items, time, cuisine and favourites. The UI separates ingredient coverage from ranking reasons.
 
 For a new meal, the server constructs a prompt and checks an account-specific Redis key. Concurrent identical calls share one promise. The provider has bounded retries and timeouts. A successful HTTP response still needs parsing, schema validation and constraint checks. I never treat model estimates as verified nutrition. If Redis fails the provider remains usable. If MongoDB fails readiness reports unavailable.
 
-I measured performance with synthetic recipes and an injected 40 ms provider. The median warm cache path took 0.566 ms compared with 44.668 ms for misses locally. That isolates cache behaviour from model variability. I also checked query plans, ran a real-browser flow and tested the non-root container. For multiple replicas I would revisit process-local coordination and introduce shared limits before increasing traffic.
+I measured performance with synthetic recipes and an injected 40 ms provider. The median warm cache path took 0.907 ms compared with 43.471 ms for misses locally. That isolates cache behaviour from model variability. I also checked query plans, ran a real-browser flow and tested the non-root container. For multiple replicas I would revisit process-local coordination and introduce shared limits before increasing traffic.
 
 ## Walkthrough
 
@@ -21,7 +21,7 @@ Start at frontend/src/App.jsx for session initialization, then Kitchen.jsx for g
 ## Questions and answers
 
 1. **Why MongoDB?** A recipe and its ordered ingredients and steps are commonly read together. A document allows one read and atomic content edits.
-2. **When would SQL help?** Shared household memberships, recurring meal plans or ingredient-level nutrition joins would benefit from relational constraints.
+2. **When would SQL help?** Shared household memberships, ingredient-level nutrition joins would benefit from relational constraints.
 3. **Why Redis?** TTL expiry and fast repeated reads reduce requests to a rate-limited provider. MongoDB remains the durable source for saved dishes.
 4. **Why include the owner in cache keys?** Inputs and outputs can reveal private preferences. Per-account keys sacrifice some reuse for isolation.
 5. **Why version the cache?** Prompt or schema changes can invalidate accepted results. A namespace bump lets the old keys expire.
@@ -51,18 +51,20 @@ Start at frontend/src/App.jsx for session initialization, then Kitchen.jsx for g
 29. **What does the benchmark prove?** It measures local coordination and caching overhead under controlled inputs. It gives no guarantee about hosted throughput or real inference speed.
 30. **How did you reduce JavaScript?** Removed unused effects libraries, loaded the kitchen route separately and compared production Vite output from the same checkout lineage.
 31. **How do you evaluate AI changes?** Run synthetic guard fixtures, then compare candidate prompts on a reviewed dataset for validity, ingredient coverage and dietary errors. Human review remains essential.
-32. **What is the main consistency risk?** Two tabs updating the same shopping array can lose changes. Add optimistic version checks or atomic per-item operations.
+32. **What is the main consistency risk?** Two tabs updating the same recipe can lose changes. Add optimistic version checks before saving edits.
 33. **What would you improve first?** Monitor validation rejection reasons without logging user input. Use that evidence to improve ingredient normalization and provider compatibility.
 
 34. **How does Genie retrieve context?** It reads the authenticated user’s preferences and recent conversation, scopes the active recipe by owner and ranks recent saved recipes when relevant. The suggested saved-meals question bypasses the model.
-35. **What prevents chat from mutating data?** The model returns validated text and optional food items with no tools. A user must confirm the shopping update through the ordinary authenticated settings route.
+35. **What prevents chat from mutating data?** The model returns validated text and an optional action from a fixed list. Confirmation generates a new draft. Saving it requires a separate authenticated request.
 36. **How do you handle clear-versus-reply races?** A conditional write checks the conversation version. Clearing increments that version, so a delayed provider result cannot restore deleted turns.
 37. **Why use two timeout limits?** Per-attempt timeouts let the free router choose a different provider. The overall deadline bounds retries. Shared requests use reference-counted cancellation.
 38. **How are links revoked?** Remove the random token from the owned document. Future public lookups fail, but previously copied text remains outside the application’s control.
 39. **How does the timer resume?** The browser stores an absolute deadline and a step index scoped to the account and recipe revision. Reopening derives remaining seconds from the current clock.
 
+40. **Why separate photos from generation?** A slow catalogue cannot delay cooking instructions. Local photos cover outages. Food terms let us reuse public images without caching private recipe text in that shared namespace.
+
 ## Resume bullets
 
 - Built a React 19 and Express 5 recipe assistant with owner-scoped MongoDB queries, JWT cookie sessions and explainable pantry recommendations.
 - Implemented Redis caching and in-process request coalescing, reducing 20 concurrent identical requests to one mocked provider call in a local benchmark.
-- Reduced initial production JavaScript by 55.1% and verified 25 backend tests, four Playwright tests and a non-root Docker smoke test.
+- Reduced initial production JavaScript by 55.5% and verified 28 backend tests, three Playwright tests and a non-root Docker smoke test.

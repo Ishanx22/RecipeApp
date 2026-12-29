@@ -2,7 +2,7 @@
 
 ## Data ownership
 
-Users contain a normalized unique username, a bcrypt hash excluded from ordinary reads and a settings document validated at the route boundary. Only submitted settings fields are updated. Pantry, shopping and plan arrays are bounded at 20, 150 and 60 respectively. Two writes to the same list can overwrite each other.
+Users contain a normalized unique username, a bcrypt hash excluded from ordinary reads and a settings document validated at the route boundary. Only submitted settings fields are updated. Only current preference keys are returned or forwarded. Legacy fields remain in MongoDB. Concurrent edits to one field use last-write-wins semantics.
 
 Recipes contain owner, title, quantities as strings, ordered instructions, timestamps, favourite state and optional structured labels, time, servings and nutrition estimates. A partial unique compound index enforces owner plus a fingerprint of lowercased title, ingredients and steps. Ordering matters. The backfill leaves older identical copies without a fingerprint when the index reports a collision. Review invalid counts before retiring legacy data.
 
@@ -24,22 +24,28 @@ The provider allows at most three attempts, 40 seconds per attempt with a 65-sec
 
 ## Ranking
 
-Build the available set once. Normalize case, whitespace, common units, quantities, descriptors and aliases. Deduplicate recipe requirements. Exact comparisons keep egg distinct from eggplant. Ignore zero matches and incompatible dietary labels or exclusions. Use the latest 100 owned saves and return five.
+Build the available set once. Normalize case, whitespace, common units, quantities, descriptors and aliases. Deduplicate recipe requirements. Exact comparisons keep egg distinct from eggplant. Ignore zero matches and incompatible dietary labels or exclusions. Use the latest 100 owned saves and return up to four, of which the generator shows three.
 
-Coverage is matched unique items divided by required unique items. Points equal 100 times coverage minus up to ten missing items, plus four for favourites, five for preferred cuisine and six within the time budget and eight for using a matching pantry item due within three days. Ties use title then ID. The UI shows coverage and reasons separately. A curated lookup suggests substitutions without a model call.
+Coverage is matched unique items divided by required unique items. Points equal 100 times coverage minus up to ten missing items, plus four for favourites, five for preferred cuisine and six within the time budget. Ties use title then ID. The UI shows coverage and reasons separately. A curated lookup suggests substitutions without a model call.
 
 With bounded string lengths, A available items, R recipes and I total required items, expected time is O(A + I + R log R) and space O(A + I + R) including explanations. The measured 100-item case makes a heap unnecessary today. A much larger candidate pool could justify an inverted index and top-k heap after profiling.
 
 ## Genie and retrieval
 
-The API accepts a question and optional pantry, unsaved draft or owned recipe ID. It never accepts a user ID or arbitrary conversation history. For saved-meal and pantry questions it selects up to three relevant owner-scoped meals, falling back to compatible recent recipes. The exact suggested saved-meals question uses deterministic retrieval without inference. Meal planning queries include up to five planned meals.
+The API accepts a question and optional pantry, unsaved draft or owned recipe ID. It never accepts a user ID or arbitrary conversation history. For saved-meal and pantry questions it selects up to three relevant owner-scoped meals, falling back to compatible recent recipes. The exact suggested saved-meals question uses deterministic retrieval without inference.
 
-Genie stores 24 exchanges on the user document, hidden from ordinary reads. It sends at most four truncated exchanges plus a bounded recipe preview and preferences. The provider rejects requests above 16,000 input bytes. A version check prevents a late response from restoring cleared history. Model text is rendered as text. Shopping proposals require a distinct user action. No model tool can write a recipe or settings.
+Genie stores 24 exchanges on the user document, hidden from ordinary reads. It sends at most four truncated exchanges matching the current title and recipe fingerprint plus a bounded recipe preview and preferences. The provider rejects requests above 16,000 input bytes. A version check prevents a late response from restoring cleared history. Model text is rendered as text. A suggested variation needs confirmation and produces an unsaved draft. No model tool can write a recipe or settings.
 
 ## Data boundaries
 
-Settings retain the original pantry strings, with a separate date list, allergy and goal preferences, shopping strings and checked names. Four recent uncached generations are stored privately. Five recent views and cooking progress are local to a browser and account. Deleting a recipe does not erase its earlier generated draft or chat references. Local progress includes an absolute timer deadline. Closing a page stops timer notifications.
+The browser stores cooking progress by account and recipe revision. Timers store an absolute deadline. Closing the page stops notifications. Deleting a saved recipe does not clear the account’s conversation history.
 
 Share tokens are random 192-bit bearer links. Only an authenticated owner can issue, rotate or revoke one. The public response uses an explicit projection. Anyone holding the URL sees current recipe contents, including personal information a user types into those fields. Revocation cannot retract copies. Do not paste links into public bug reports.
 
-Diet, allergy and expiry checks are heuristics. English token rules can miss compound ingredients and regional names. Never rely on them for medical safety. Library filters use labels, while ranked matches additionally screen ingredient text. Shopping merges exact normalized names in supported unit groups and skips a newly requested quantity when recorded stock covers it. It does not reserve inventory across separate meals.
+Diet and allergy checks use English token rules that can miss compound ingredients and regional names. Library filters use labels. Ranked matches additionally screen ingredient text. Always verify allergens independently.
+
+## Photo retrieval
+
+An authenticated photo request starts near the viewport. The recipe is already usable with a local WebP. Public shares use only local photos. The server selects up to four allowlisted food words from the title and first five ingredients. It searches [Wikimedia Commons](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia) and can try [Openverse](https://api.openverse.org/v1/) when no candidate qualifies. Search terms can reveal food choices. Raw recipe text and account IDs stay out of search requests.
+
+Selection checks CC0 metadata, word overlap, dimensions and conflicting meat terms. The service allows fixed thumbnail origins, rejects redirects and caps JPEG downloads at 320,000 bytes within an eight-second fetch budget. Redis stores public image bytes with source, title and licence by food terms for one day. Misses expire after 15 minutes. Concurrent lookups share a promise within one process. Redis is optional. There is no permanent image record on the recipe, so the illustration can change. Metadata cannot guarantee an exact match. A failed lookup or decode leaves the local photo in place.

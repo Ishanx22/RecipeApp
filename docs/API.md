@@ -9,19 +9,20 @@ Send JSON to the same origin. Use the session cookie returned by registration or
 | POST /api/auth/register | username and password, returns 201 user and cookie |
 | POST /api/auth/login | Same fields, returns 200 user and cookie |
 | POST /api/auth/logout | Clears cookie |
-| GET /api/auth/me | Current user with settings |
+| GET /api/auth/me | Current user with settings. With ?optional=1 and no session cookie, returns user null |
 | PATCH /api/auth/me | Partial settings. Returns updated user |
 | POST /api/generate | Ingredient array and optional constraints. Returns recipe and cached |
-| POST /api/generate/:id | Owned source, action and optional servings. Returns unsaved variation |
+| POST /api/generate/draft | Strict draft recipe, action, optional preferences and servings. Returns a separate draft |
+| POST /api/generate/:id | Owned source, action, optional preferences and servings. Returns unsaved variation |
 | POST /api/recipes | Recipe object. Returns 201 with recipe including _id |
 | GET /api/recipes | page 1–1000, limit 1–50, q title prefix, favorite=true, diet, ingredient, minutes, difficulty, cuisine, sort recent/oldest/title. Returns recipes, total, page, limit |
 | GET /api/recipes/:id | Full owned recipe |
 | PATCH /api/recipes/:id | Full recipe content or only favorite boolean |
 | DELETE /api/recipes/:id | 204 on success |
-| POST /api/recipes/recommendations | ingredients array. Returns recommendations with recipe, match, reasons, points and substitutions |
-| GET /api/recipes/dashboard | Private total, five recent favourites and up to four recent uncached generations |
+| POST /api/recipes/recommendations | ingredients array and optional overrides. Returns up to four recommendations with recipe, match, reasons, points and substitutions |
+| POST /api/photos | title and ingredients. Returns photo with src, title, license and source or null. 36 requests per IP per minute |
 | GET /api/assistant | Current account’s last 24 question and answer pairs |
-| POST /api/assistant | question (1–600 characters), optional recipeId, draft and pantry. Returns turn with answer and optional shopping items. 15 requests per account per 15 minutes |
+| POST /api/assistant | question (1–600 characters), optional recipeId or draft, pantry (current ingredients), servings and preferences. Returns a turn with context, answer, optional revision and optional suggested action. 15 requests per account per 15 minutes |
 | DELETE /api/assistant | Clear the conversation and invalidate in-flight writes, 204 |
 | POST /api/share/:id | Owner only. Send enabled true to issue a new link or false to revoke. Returns share token or null |
 | GET /api/share/:token | Public read-only projection. Unknown or revoked links return 404 |
@@ -34,7 +35,7 @@ Except for public share reads, all kitchen endpoints and both me endpoints requi
 {"ingredients":["rice","tomato"],"diet":"Vegan","cuisine":"Indian","minutes":30,"servings":2,"difficulty":"Easy","exclude":["peanuts"],"calories":600,"protein":15}
 ```
 
-Use 1–20 ingredients. Modification actions are Higher protein, Vegetarian, Vegan, Quicker, Budget friendly and Resize. Resize requires servings. Settings accept the optional generation constraints plus pantry and shopping string arrays and plan entries containing day (ISO date) and title. Send null for optional profile nutrition targets to clear them.
+Use 1–20 ingredients. Modification actions are Higher protein, Vegetarian, Vegan, Quicker, Budget friendly and Resize. Resize requires servings. Settings accept the optional generation constraints including goal, allergies and proteins. Send null for optional profile nutrition targets to clear them.
 
 Recipe input requires title, ingredients and instructions. Both arrays contain 1–50 strings. Optional fields are minutes, servings, difficulty, diet, cuisine, calories and protein. See [schemas](../backend/src/schemas/recipe.js) for enums and ranges.
 
@@ -43,8 +44,8 @@ Common statuses include 400 validation, 401 expired or absent session, 403 origi
 
 [OpenAPI 3.1 request specification](openapi.json) is generated with `node backend/scripts/openapi.js`. Runtime refinements such as the bcrypt byte limit still apply.
 
-## Preferences and pantry
+## Preferences
 
-The wire value Any means no preference. Diet accepts Any, Omnivore, Vegetarian, Vegan, Eggetarian, Pescatarian or Jain. Optional proteins are Chicken, Eggs, Fish, Seafood, Mutton and Other meats. The goal string is independent of dietary restrictions. Use allergies and exclude arrays for foods to avoid. An expiry entry has item (the exact pantry string) and day (ISO date). Checked shopping names are stored in checked. A PATCH replaces only the supplied settings fields.
+Any means no preference. Diet accepts Any, Omnivore, Vegetarian, Vegan, Eggetarian, Pescatarian or Jain. Protein choices include Tofu, Lentils, Chickpeas, Paneer, Chicken, Eggs, Fish, Seafood, Mutton and Other meats. The server drops incompatible choices. Use allergies and exclude arrays for foods to avoid. A profile PATCH updates only supplied fields. Generation overrides never change the profile.
 
-Public URLs use /share/:token in the SPA. Treat tokens as private until intentionally shared. A recipe edit changes the public view. Chat can propose items but only the separate settings PATCH saves them.
+Public URLs use /share/:token in the SPA. Keep tokens private until intentionally shared. A recipe edit changes the public view. A suggested action requires a separate generation request and a subsequent save to persist.

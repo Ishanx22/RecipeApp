@@ -13,6 +13,12 @@ Use new, project-specific accounts or workspaces with **no payment method**. Sto
 | [Upstash Redis](https://upstash.com/docs/redis/overall/billing) | 250 MB, 500,000 commands and 10 GB bandwidth per month | Optional. Adding a payment method can convert free resources to paid. Omit REDIS_URL to skip. |
 | [OpenRouter free router](https://openrouter.ai/openrouter/free) and [limits](https://openrouter.ai/docs/faq) | Free account allowance of 20 requests/minute and 50/day across free models | No credit purchase. Set no fallback to a paid model. Retries also use quota. |
 
+### Shared capacity
+
+Render allocates free compute hours per workspace. Two continuously awake services in a 31-day month would need 1,488 hours against 750. If SignalOps uses the same free workspace, exhausting the pool could interrupt both applications. Check current usage, build minutes and bandwidth before any launch. Leave SignalOps unchanged. Keep Recipe Genie local if separate eligible capacity is unavailable. No provider guarantees card-free account approval.
+
+Image lookup needs outbound HTTPS to Commons, Wikimedia thumbnails and Openverse. It requires no additional credentials. Allow for Redis transfer and response bandwidth when caching JPEGs. Missing network access leaves local photos available.
+
 ## Configuration
 
 | Key | Value |
