@@ -6,7 +6,15 @@ const food = text(100)
   .regex(/^[\p{L}\p{M}\d½¼¾./' -]+$/u)
   .refine((v) => /\p{L}/u.test(v) && v.split(/\s+/).length <= 8);
 const foods = z.array(food).max(20);
-const diet = z.enum(["Any", "Vegetarian", "Vegan"]);
+const diet = z.enum([
+  "Any",
+  "Vegetarian",
+  "Omnivore",
+  "Vegan",
+  "Eggetarian",
+  "Pescatarian",
+  "Jain",
+]);
 const cuisine = z.enum([
   "Any",
   "Indian",
@@ -23,6 +31,20 @@ const defaults = {
   diet,
   cuisine,
   exclude: foods,
+  allergies: foods,
+  proteins: z
+    .array(
+      z.enum(["Chicken", "Eggs", "Fish", "Seafood", "Mutton", "Other meats"]),
+    )
+    .max(6),
+  goal: z.enum([
+    "Any",
+    "High protein",
+    "Low carbohydrate",
+    "High fibre",
+    "Balanced",
+    "Low fat",
+  ]),
   minutes: count(720),
   difficulty,
   servings: count(24),
@@ -35,6 +57,8 @@ export const settings = z
     calories: count(5000).nullable(),
     protein: count(500).nullable(),
     pantry: foods,
+    expiry: z.array(z.strictObject({ item: food, day: z.iso.date() })).max(20),
+    checked: z.array(text(300)).max(150),
     shopping: z.array(text(300)).max(150),
     plan: z
       .array(z.strictObject({ day: z.iso.date(), title: text(200) }))
@@ -81,4 +105,18 @@ export const query = z.strictObject({
   sort: z.enum(["recent", "title", "oldest"]).default("recent"),
   favorite: z.literal("true").optional(),
   diet: diet.optional(),
+  cuisine: cuisine.optional(),
+  difficulty: difficulty.optional(),
+  ingredient: text(60).optional(),
+  minutes: z.coerce.number().int().positive().max(1440).optional(),
+});
+
+export const assistantInput = z.strictObject({
+  question: z.string().trim().min(1).max(600),
+  recipeId: z
+    .string()
+    .regex(/^[a-f0-9]{24}$/)
+    .optional(),
+  draft: recipe.optional(),
+  pantry: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
 });

@@ -1,3 +1,4 @@
+import { allowed, conflicts } from "./diet.js";
 const aliases = new Map(
   Object.entries({
     egg: "eggs",
@@ -60,6 +61,14 @@ const swaps = new Map(
 export function rankRecipes(available, recipes, limit = 5, prefs = {}) {
   const have = unique(available),
     excluded = unique(prefs.exclude ?? []);
+  const expiring = unique(
+    (prefs.expiry ?? [])
+      .filter(({ day }) => {
+        const delta = Date.parse(day) - Date.now();
+        return delta >= -86400000 && delta <= 3 * 86400000;
+      })
+      .map((x) => x.item),
+  );
   const candidates = [];
   for (const recipe of recipes) {
     const match = compare(have, recipe.ingredients);
@@ -68,18 +77,17 @@ export function rankRecipes(available, recipes, limit = 5, prefs = {}) {
       match.missing.concat(match.matched).some((x) => excluded.has(x))
     )
       continue;
-    if (
-      prefs.diet &&
-      prefs.diet !== "Any" &&
-      recipe.diet !== prefs.diet &&
-      !(prefs.diet === "Vegetarian" && recipe.diet === "Vegan")
-    )
-      continue;
+    if (!allowed(recipe, prefs)) continue;
     const reasons = [
       match.matched.length + " on hand",
       match.missing.length + " missing",
     ];
     let points = 100 * match.score - Math.min(10, match.missing.length);
+    const urgent = match.matched.filter((x) => expiring.has(x));
+    if (urgent.length) {
+      points += 8;
+      reasons.push("Use soon: " + urgent.join(", "));
+    }
     if (recipe.favorite) {
       points += 4;
       reasons.push("Favourite");
@@ -97,7 +105,7 @@ export function rankRecipes(available, recipes, limit = 5, prefs = {}) {
       reasons.push("Within time budget");
     }
     const swapsForMissing = match.missing
-      .filter((x) => swaps.has(x))
+      .filter((x) => swaps.has(x) && !conflicts([swaps.get(x)], prefs))
       .map((x) => x + " → " + swaps.get(x));
     candidates.push({
       recipe,

@@ -1,3 +1,5 @@
+import { allowed, conflicts } from "./diet.js";
+import { subscribe } from "./request.js";
 import { createHash } from "node:crypto";
 import { redis } from "../config/redis.js";
 import { env } from "../config/env.js";
@@ -16,37 +18,16 @@ export function validateResult(raw, input) {
       ? input.action
       : input.diet;
   const names = new Set(result.data.ingredients.map(normalize));
-  const animal = ["chicken", "fish", "beef", "bacon", "pork", "lamb", "shrimp"];
-  const restricted =
-    requested === "Vegan"
-      ? [
-          ...animal,
-          "milk",
-          "eggs",
-          "cheese",
-          "butter",
-          "cream",
-          "paneer",
-          "yogurt",
-          "honey",
-        ]
-      : requested === "Vegetarian"
-        ? animal
-        : [];
+  const prefs = { ...input, diet: requested };
   if (
-    // Personalized generation requires at least one exact normalized pantry match.
+    !allowed(result.data, prefs) ||
+    conflicts(result.data.instructions, prefs) ||
     (input.servings &&
       input.ingredients?.length &&
       !input.ingredients.some((x) => names.has(normalize(x)))) ||
-    restricted.some((x) => names.has(x)) ||
     (input.action === "Quicker" &&
       input.original?.minutes &&
       !(raw.minutes < input.original.minutes)) ||
-    input.exclude?.some((x) => names.has(normalize(x))) ||
-    (requested &&
-      requested !== "Any" &&
-      requested !== raw.diet &&
-      !(requested === "Vegetarian" && raw.diet === "Vegan")) ||
     (input.servings && input.servings !== raw.servings) ||
     (input.minutes && !(raw.minutes <= input.minutes))
   )
@@ -56,7 +37,7 @@ export function validateResult(raw, input) {
 export function generator(provider = provide, cache = redis) {
   const active = new Map();
   const stats = { hits: 0, misses: 0, joined: 0, errors: 0 };
-  async function run(key, input) {
+  async function run(key, input, signal) {
     try {
       const value = await cache.get(key);
       if (value) {
@@ -68,7 +49,7 @@ export function generator(provider = provide, cache = redis) {
       stats.errors++;
     }
     stats.misses++;
-    const item = validateResult(await provider(input), input);
+    const item = validateResult(await provider(input, { signal }), input);
     try {
       await cache.set(key, JSON.stringify(item), "EX", env.CACHE_TTL);
     } catch {
@@ -76,24 +57,28 @@ export function generator(provider = provide, cache = redis) {
     }
     return { recipe: item, cached: false };
   }
-  function generate(owner, data) {
+  function generate(owner, data, signal) {
     const input = { ...data };
-    for (const field of ["ingredients", "exclude"])
+    for (const field of ["ingredients", "exclude", "allergies", "proteins"])
       if (input[field]) input[field] = canonical(input[field]);
     const key =
-      "rg:v5:" +
+      "rg:v6:" +
       owner +
       ":" +
       createHash("sha256")
         .update(JSON.stringify([env.AI_MODEL, input]))
         .digest("hex");
-    if (active.has(key)) {
-      stats.joined++;
-      return active.get(key);
+    let entry = active.get(key);
+    if (entry && !entry.controller.signal.aborted) stats.joined++;
+    else {
+      entry = { count: 0, controller: new AbortController(), finished: false };
+      entry.promise = run(key, input, entry.controller.signal).finally(() => {
+        entry.finished = true;
+        if (active.get(key) === entry) active.delete(key);
+      });
+      active.set(key, entry);
     }
-    const task = run(key, input).finally(() => active.delete(key));
-    active.set(key, task);
-    return task;
+    return subscribe(entry, signal);
   }
   return { generate, stats };
 }

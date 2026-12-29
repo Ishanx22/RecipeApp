@@ -85,6 +85,10 @@ app.get("/health/ready", async (req, res) => {
   });
 });
 
+import assistant from "./routes/assistant.routes.js";
+import sharing from "./routes/sharing.js";
+app.use("/api/assistant", assistant);
+app.use("/api/share", sharing);
 app.use("/api/auth", authRoutes);
 app.use("/api/recipes", recipeRoutes);
 app.use("/api/generate", generationRoutes);

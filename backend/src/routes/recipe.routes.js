@@ -1,3 +1,4 @@
+import { compatible } from "../services/diet.js";
 import { Router } from "express";
 import { fields } from "../services/recipe.js";
 import { z } from "zod";
@@ -24,14 +25,34 @@ router.post("/", async (req, res) => {
   });
 });
 router.get("/", async (req, res) => {
-  const { page, limit, q, sort, favorite, diet } = query.parse(req.query);
+  const {
+    page,
+    limit,
+    q,
+    sort,
+    favorite,
+    diet,
+    ingredient,
+    minutes,
+    difficulty,
+    cuisine,
+  } = query.parse(req.query);
   const filter = { owner: req.userId };
   if (q)
     filter.search = {
       $regex: "^" + q.toLowerCase().replace(/[.*+?^${()|[\]\\]/g, "\\$&"),
     };
   if (favorite) filter.favorite = true;
-  if (diet && diet !== "Any") filter.diet = diet;
+  if (diet && diet !== "Any") filter.diet = { $in: compatible[diet] ?? [diet] };
+  if (cuisine && cuisine !== "Any") filter.cuisine = cuisine;
+  if (difficulty && difficulty !== "Any") filter.difficulty = difficulty;
+  if (minutes) filter.minutes = { $lte: minutes };
+  if (ingredient)
+    filter.ingredients = {
+      $regex:
+        "\\b" + ingredient.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "s?\\b",
+      $options: "i",
+    };
   const dir = sort === "oldest" ? 1 : -1;
   const order =
     sort === "title" ? { search: 1, _id: 1 } : { createdAt: dir, _id: dir };
@@ -68,8 +89,26 @@ function send(res, item) {
   if (!item) return res.status(404).json({ error: "Recipe not found" });
   res.json({ recipe: item });
 }
+router.get("/dashboard", async (req, res) => {
+  const owner = req.userId;
+  const [total, favorites, user] = await Promise.all([
+    Recipe.countDocuments({ owner }),
+    Recipe.find({ owner, favorite: true })
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .select("title")
+      .lean(),
+    User.findById(owner).select("+generated").lean(),
+  ]);
+  res.json({ total, favorites, generated: user?.generated ?? [] });
+});
 router.get("/:id", async (req, res) =>
-  send(res, await Recipe.findOne(scope(req)).select(publicFields).lean()),
+  send(
+    res,
+    await Recipe.findOne(scope(req))
+      .select(publicFields + " +share")
+      .lean(),
+  ),
 );
 router.patch("/:id", async (req, res) => {
   const update =

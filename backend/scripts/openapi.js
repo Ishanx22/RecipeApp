@@ -3,6 +3,7 @@ import { z } from "zod";
 import { registerSchema, loginSchema } from "../src/schemas/auth.schema.js";
 import {
   settings,
+  assistantInput,
   recipe,
   generateInput,
   modification,
@@ -17,6 +18,13 @@ const schema = (type) => {
 };
 function route(method, path, summary, body, status = 200, publicRoute = false) {
   const parameters = [];
+  if (path.includes("{token}"))
+    parameters.push({
+      in: "path",
+      name: "token",
+      required: true,
+      schema: { type: "string", pattern: "^[a-f0-9]{48}$" },
+    });
   if (path.includes("{id}"))
     parameters.push({
       in: "path",
@@ -80,6 +88,17 @@ route(
     ingredients: z.array(z.string().min(1).max(300)).min(1).max(20),
   }),
 );
+route("get", "/api/assistant", "Load conversation");
+route("post", "/api/assistant", "Ask Genie", assistantInput);
+route("delete", "/api/assistant", "Clear conversation", null, 204);
+route("get", "/api/recipes/dashboard", "Kitchen summary");
+route(
+  "post",
+  "/api/share/{id}",
+  "Create or revoke a link",
+  z.strictObject({ enabled: z.boolean() }),
+);
+route("get", "/api/share/{token}", "Public read-only recipe", null, 200, true);
 const spec = {
   openapi: "3.1.0",
   info: { title: "Recipe Genie", version: "2.0.0" },

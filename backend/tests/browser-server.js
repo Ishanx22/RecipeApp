@@ -8,15 +8,30 @@ const { default: app } = await import("../src/app.js");
 const { connectDatabase } = await import("../src/config/database.js");
 const { redis } = await import("../src/config/redis.js");
 await connectDatabase();
-globalThis.fetch = async () =>
-  Response.json({
+globalThis.fetch = async (_, options) => {
+  const body = JSON.parse(options.body);
+  if (body.max_tokens === 850) {
+    const { question } = JSON.parse(body.messages[1].content);
+    const answer = question.includes("shopping")
+      ? "You have tomato and pasta. Add fresh basil to finish the dish."
+      : "Cook the pasta until tender.";
+    return Response.json({
+      choices: [
+        { message: { content: JSON.stringify({ answer, items: ["basil"] }) } },
+      ],
+    });
+  }
+  return Response.json({
     choices: [
       {
         message: {
           content: JSON.stringify({
             title: "Tomato pasta",
             ingredients: ["2 tomatoes", "200g pasta"],
-            instructions: ["Boil pasta and toss with cooked tomatoes."],
+            instructions: [
+              "Boil pasta until tender.",
+              "Toss with cooked tomatoes.",
+            ],
             servings: 2,
             minutes: 20,
           }),
@@ -24,6 +39,7 @@ globalThis.fetch = async () =>
       },
     ],
   });
+};
 const server = app.listen(5019, "127.0.0.1");
 async function stop() {
   server.close();

@@ -189,7 +189,11 @@
                     "enum": [
                       "Any",
                       "Vegetarian",
-                      "Vegan"
+                      "Omnivore",
+                      "Vegan",
+                      "Eggetarian",
+                      "Pescatarian",
+                      "Jain"
                     ]
                   },
                   "cuisine": {
@@ -215,6 +219,42 @@
                       "maxLength": 100,
                       "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
                     }
+                  },
+                  "allergies": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
+                    }
+                  },
+                  "proteins": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Chicken",
+                        "Eggs",
+                        "Fish",
+                        "Seafood",
+                        "Mutton",
+                        "Other meats"
+                      ]
+                    }
+                  },
+                  "goal": {
+                    "type": "string",
+                    "enum": [
+                      "Any",
+                      "High protein",
+                      "Low carbohydrate",
+                      "High fibre",
+                      "Balanced",
+                      "Low fat"
+                    ]
                   },
                   "minutes": {
                     "type": "integer",
@@ -267,6 +307,40 @@
                       "minLength": 1,
                       "maxLength": 100,
                       "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
+                    }
+                  },
+                  "expiry": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "item": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
+                        },
+                        "day": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "item",
+                        "day"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "checked": {
+                    "maxItems": 150,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
                     }
                   },
                   "shopping": {
@@ -339,7 +413,11 @@
                     "enum": [
                       "Any",
                       "Vegetarian",
-                      "Vegan"
+                      "Omnivore",
+                      "Vegan",
+                      "Eggetarian",
+                      "Pescatarian",
+                      "Jain"
                     ]
                   },
                   "cuisine": {
@@ -365,6 +443,42 @@
                       "maxLength": 100,
                       "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
                     }
+                  },
+                  "allergies": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
+                    }
+                  },
+                  "proteins": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Chicken",
+                        "Eggs",
+                        "Fish",
+                        "Seafood",
+                        "Mutton",
+                        "Other meats"
+                      ]
+                    }
+                  },
+                  "goal": {
+                    "type": "string",
+                    "enum": [
+                      "Any",
+                      "High protein",
+                      "Low carbohydrate",
+                      "High fibre",
+                      "Balanced",
+                      "Low fat"
+                    ]
                   },
                   "minutes": {
                     "type": "integer",
@@ -532,7 +646,11 @@
                     "enum": [
                       "Any",
                       "Vegetarian",
-                      "Vegan"
+                      "Omnivore",
+                      "Vegan",
+                      "Eggetarian",
+                      "Pescatarian",
+                      "Jain"
                     ]
                   },
                   "cuisine": {
@@ -651,8 +769,61 @@
               "enum": [
                 "Any",
                 "Vegetarian",
-                "Vegan"
+                "Omnivore",
+                "Vegan",
+                "Eggetarian",
+                "Pescatarian",
+                "Jain"
               ]
+            }
+          },
+          {
+            "name": "cuisine",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Any",
+                "Indian",
+                "Italian",
+                "Mexican",
+                "Thai",
+                "Chinese",
+                "Mediterranean",
+                "Japanese",
+                "American"
+              ]
+            }
+          },
+          {
+            "name": "difficulty",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Any",
+                "Easy",
+                "Intermediate",
+                "Advanced"
+              ]
+            }
+          },
+          {
+            "name": "ingredient",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "minutes",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 1440
             }
           }
         ],
@@ -764,7 +935,11 @@
                         "enum": [
                           "Any",
                           "Vegetarian",
-                          "Vegan"
+                          "Omnivore",
+                          "Vegan",
+                          "Eggetarian",
+                          "Pescatarian",
+                          "Jain"
                         ]
                       },
                       "cuisine": {
@@ -905,6 +1080,276 @@
                 "additionalProperties": false
               }
             }
+          }
+        }
+      }
+    },
+    "/api/assistant": {
+      "get": {
+        "summary": "Load conversation",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Load conversation"
+          },
+          "default": {
+            "description": "Error envelope described in API.md"
+          }
+        }
+      },
+      "post": {
+        "summary": "Ask Genie",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ask Genie"
+          },
+          "default": {
+            "description": "Error envelope described in API.md"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  },
+                  "recipeId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{24}$"
+                  },
+                  "draft": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "ingredients": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "instructions": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        }
+                      },
+                      "diet": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Vegetarian",
+                          "Omnivore",
+                          "Vegan",
+                          "Eggetarian",
+                          "Pescatarian",
+                          "Jain"
+                        ]
+                      },
+                      "cuisine": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Indian",
+                          "Italian",
+                          "Mexican",
+                          "Thai",
+                          "Chinese",
+                          "Mediterranean",
+                          "Japanese",
+                          "American"
+                        ]
+                      },
+                      "difficulty": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Easy",
+                          "Intermediate",
+                          "Advanced"
+                        ]
+                      },
+                      "minutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1440
+                      },
+                      "servings": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 24
+                      },
+                      "calories": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 10000
+                      },
+                      "protein": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1000
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "ingredients",
+                      "instructions"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "pantry": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  }
+                },
+                "required": [
+                  "question"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Clear conversation",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Clear conversation"
+          },
+          "default": {
+            "description": "Error envelope described in API.md"
+          }
+        }
+      }
+    },
+    "/api/recipes/dashboard": {
+      "get": {
+        "summary": "Kitchen summary",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kitchen summary"
+          },
+          "default": {
+            "description": "Error envelope described in API.md"
+          }
+        }
+      }
+    },
+    "/api/share/{id}": {
+      "post": {
+        "summary": "Create or revoke a link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Create or revoke a link"
+          },
+          "default": {
+            "description": "Error envelope described in API.md"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/share/{token}": {
+      "get": {
+        "summary": "Public read-only recipe",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{48}$"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Public read-only recipe"
+          },
+          "default": {
+            "description": "Error envelope described in API.md"
           }
         }
       }

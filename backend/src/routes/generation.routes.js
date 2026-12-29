@@ -6,6 +6,7 @@ import { generateInput, modification } from "../schemas/recipe.js";
 import { generation } from "../services/generation.js";
 import { Recipe } from "../models/recipe.model.js";
 import { User } from "../models/user.model.js";
+import { disconnectSignal } from "../services/request.js";
 const router = Router();
 router.use(
   authenticate,
@@ -17,10 +18,21 @@ router.use(
     message: { error: "Too many generation requests. Please try again later." },
   }),
 );
+async function generate(req, res, input) {
+  const result = await generation.generate(
+    req.userId,
+    input,
+    disconnectSignal(res),
+  );
+  if (!result.cached && !res.destroyed)
+    await User.updateOne(
+      { _id: req.userId },
+      { $push: { generated: { $each: [result.recipe], $slice: -4 } } },
+    );
+  res.json(result);
+}
 router.post("/", async (req, res) =>
-  res.json(
-    await generation.generate(req.userId, generateInput.parse(req.body)),
-  ),
+  generate(req, res, generateInput.parse(req.body)),
 );
 router.post("/:id", async (req, res) => {
   const _id = z
@@ -33,13 +45,15 @@ router.post("/:id", async (req, res) => {
     .lean();
   if (!original) return res.status(404).json({ error: "Recipe not found" });
   const user = await User.findById(req.userId).select("settings").lean();
-  res.json(
-    await generation.generate(req.userId, {
-      original,
-      ...changes,
-      diet: user?.settings?.diet ?? "Any",
-      exclude: user?.settings?.exclude ?? [],
-    }),
-  );
+  await generate(req, res, {
+    original,
+    ...changes,
+    diet:
+      changes.action === "Vegan" || changes.action === "Vegetarian"
+        ? changes.action
+        : (user?.settings?.diet ?? original.diet ?? "Any"),
+    exclude: user?.settings?.exclude ?? [],
+    allergies: user?.settings?.allergies ?? [],
+  });
 });
 export default router;
