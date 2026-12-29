@@ -37,7 +37,7 @@ router.patch("/me", authenticate, async (req, res) => {
   const user = await User.findByIdAndUpdate(
     req.userId,
     { $set: update },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (!user) return res.status(401).json({ error: "Account unavailable" });
   res.json({

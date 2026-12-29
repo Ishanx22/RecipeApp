@@ -32,6 +32,8 @@ const defaults = {
 export const settings = z
   .strictObject({
     ...defaults,
+    calories: count(5000).nullable(),
+    protein: count(500).nullable(),
     pantry: foods,
     shopping: z.array(text(300)).max(150),
     plan: z

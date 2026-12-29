@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createHash } from "node:crypto";
+import { fields } from "../services/recipe.js";
 import { z } from "zod";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { Recipe } from "../models/recipe.model.js";
@@ -16,27 +16,12 @@ const scope = (req) => ({
     .parse(req.params.id),
 });
 const publicFields = "-owner -fingerprint -search";
-function fields(body) {
-  const data = recipe.parse(body);
-  const search = data.title.toLowerCase();
-  const fingerprint = createHash("sha256")
-    .update(
-      JSON.stringify([
-        search,
-        data.ingredients,
-        data.instructions,
-      ]).toLowerCase(),
-    )
-    .digest("hex");
-  return { ...data, search, fingerprint };
-}
 router.post("/", async (req, res) => {
-  const doc = await Recipe.create({ ...fields(req.body), owner: req.userId });
-  res
-    .status(201)
-    .json({
-      recipe: { ...recipe.parse(req.body), _id: doc.id, favorite: false },
-    });
+  const data = fields(req.body);
+  const doc = await Recipe.create({ ...data, owner: req.userId });
+  res.status(201).json({
+    recipe: { ...recipe.parse(req.body), _id: doc.id, favorite: false },
+  });
 });
 router.get("/", async (req, res) => {
   const { page, limit, q, sort, favorite, diet } = query.parse(req.query);
@@ -93,7 +78,21 @@ router.patch("/:id", async (req, res) => {
       : fields(req.body);
   send(
     res,
-    await Recipe.findOneAndUpdate(scope(req), { $set: update }, { new: true })
+    await Recipe.findOneAndUpdate(
+      scope(req),
+      {
+        $set: update,
+        ...(update.title
+          ? {
+              $unset: {
+                ...(!update.calories ? { calories: 1 } : {}),
+                ...(!update.protein ? { protein: 1 } : {}),
+              },
+            }
+          : {}),
+      },
+      { returnDocument: "after" },
+    )
       .select(publicFields)
       .lean(),
   );

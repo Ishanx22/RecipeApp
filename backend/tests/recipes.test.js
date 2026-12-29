@@ -164,3 +164,31 @@ test("recipes require login and are isolated by owner", async () => {
   const afterDeletion = await first.get("/api/recipes").expect(200);
   assert.equal(afterDeletion.body.total, 2);
 });
+test("simultaneous saves allow one write and readiness tolerates cache loss", async () => {
+  const { redis } = await import("../src/config/redis.js");
+  const ping = redis.ping;
+  try {
+    redis.ping = async () => {
+      throw Error();
+    };
+    assert.equal(
+      (await request(app).get("/health/ready").expect(200)).body.status,
+      "degraded",
+    );
+  } finally {
+    redis.ping = ping;
+  }
+  await Recipe.init();
+  const { issueSession } = await import("../src/middleware/auth.middleware.js");
+  let cookie;
+  issueSession({ cookie: (k, v) => (cookie = k + "=" + v) }, userIds[0]);
+  const save = () =>
+    request(app)
+      .post("/api/recipes")
+      .set("Cookie", cookie)
+      .send({ title: "Soup", ingredients: ["peas"], instructions: ["Boil"] });
+  assert.deepEqual(
+    (await Promise.all([save(), save()])).map((r) => r.status).sort(),
+    [201, 409],
+  );
+});

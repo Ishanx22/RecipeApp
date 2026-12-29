@@ -133,3 +133,47 @@ test("ranking uses dietary labels, time, favourites and stable ties", () => {
   );
   assert.deepEqual(rankRecipes([], rows), []);
 });
+test("diet checks catch some misleading labels and modifications preserve time bounds", () => {
+  assert.throws(() =>
+    validateResult({ ...meal, ingredients: ["1 cup milk"] }, { diet: "Vegan" }),
+  );
+  assert.throws(() =>
+    validateResult(
+      { ...meal, minutes: 40 },
+      { action: "Quicker", original: { minutes: 30 } },
+    ),
+  );
+  assert.deepEqual(validateResult(meal, { action: "Vegan" }), meal);
+});
+test("non-transient errors are not retried", async () => {
+  let calls = 0;
+  await assert.rejects(
+    provide(
+      {},
+      {
+        send: async () => {
+          calls++;
+          return new Response(null, { status: 400 });
+        },
+      },
+    ),
+    { status: 502 },
+  );
+  assert.equal(calls, 1);
+});
+
+test("personalized generation needs ingredient overlap", () => {
+  assert.throws(() =>
+    validateResult(
+      { ...meal, servings: 2 },
+      { ingredients: ["rice"], servings: 2 },
+    ),
+  );
+  assert.equal(
+    validateResult(
+      { ...meal, servings: 2 },
+      { ingredients: ["bread"], servings: 2 },
+    ).title,
+    "Toast",
+  );
+});

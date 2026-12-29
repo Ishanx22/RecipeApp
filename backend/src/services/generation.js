@@ -16,7 +16,32 @@ export function validateResult(raw, input) {
       ? input.action
       : input.diet;
   const names = new Set(result.data.ingredients.map(normalize));
+  const animal = ["chicken", "fish", "beef", "bacon", "pork", "lamb", "shrimp"];
+  const restricted =
+    requested === "Vegan"
+      ? [
+          ...animal,
+          "milk",
+          "eggs",
+          "cheese",
+          "butter",
+          "cream",
+          "paneer",
+          "yogurt",
+          "honey",
+        ]
+      : requested === "Vegetarian"
+        ? animal
+        : [];
   if (
+    // Personalized generation requires at least one exact normalized pantry match.
+    (input.servings &&
+      input.ingredients?.length &&
+      !input.ingredients.some((x) => names.has(normalize(x)))) ||
+    restricted.some((x) => names.has(x)) ||
+    (input.action === "Quicker" &&
+      input.original?.minutes &&
+      !(raw.minutes < input.original.minutes)) ||
     input.exclude?.some((x) => names.has(normalize(x))) ||
     (requested &&
       requested !== "Any" &&
@@ -56,7 +81,7 @@ export function generator(provider = provide, cache = redis) {
     for (const field of ["ingredients", "exclude"])
       if (input[field]) input[field] = canonical(input[field]);
     const key =
-      "rg:v3:" +
+      "rg:v5:" +
       owner +
       ":" +
       createHash("sha256")

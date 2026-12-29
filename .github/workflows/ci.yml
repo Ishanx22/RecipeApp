@@ -50,11 +50,17 @@ jobs:
       - name: Install frontend dependencies
         run: npm --prefix frontend ci
 
+      - run: npm --prefix backend audit --audit-level=high
+      - run: npm --prefix frontend audit --audit-level=high
+      - run: npm --prefix frontend run lint
+      - run: cd frontend && npx playwright install --with-deps chromium --only-shell && npm test
       - name: Build frontend
         run: npm --prefix frontend run build
 
       - name: Build production backend image
         run: docker build -f Dockerfile.backend -t recipegenie-backend:ci .
+
+      - run: sh scripts/smoke.sh recipegenie-ci recipegenie-backend:ci
 
       - name: Infrastructure diagnostics
         if: failure()

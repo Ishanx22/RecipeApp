@@ -37,6 +37,7 @@ router.post("/:id", async (req, res) => {
     await generation.generate(req.userId, {
       original,
       ...changes,
+      diet: user?.settings?.diet ?? "Any",
       exclude: user?.settings?.exclude ?? [],
     }),
   );
