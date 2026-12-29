@@ -87,8 +87,6 @@ app.get("/health/ready", async (req, res) => {
 
 import assistant from "./routes/assistant.routes.js";
 import sharing from "./routes/sharing.js";
-import photos from "./routes/photos.js";
-app.use("/api/photos", photos);
 app.use("/api/assistant", assistant);
 app.use("/api/share", sharing);
 app.use("/api/auth", authRoutes);
@@ -107,7 +105,7 @@ app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
   if (err instanceof ProviderError) {
     if (err.retryAfter) res.set("Retry-After", String(err.retryAfter));
-    return res.status(err.status).json({ error: err.message });
+    return res.status(err.status).json({ error: err.message, code: err.code });
   }
   if (err.code === 11000)
     return res.status(409).json({ error: "Recipe already saved" });

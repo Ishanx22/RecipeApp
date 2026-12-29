@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { api, scale } from "./api";
 import Genie from "./Genie";
-import Photo from "./Photo";
 import { Cook, Sharing } from "./Tools";
 export function Modal({ children, close }) {
   const ref = useRef();
@@ -203,7 +202,6 @@ export default function Detail({
       <div className="recipe-layout">
         <div>
           <section className="recipe-lead">
-            <Photo item={r} />
             <div>
               <h1>{r.title}</h1>
               <div className="meta">

@@ -100,12 +100,6 @@ route("post", "/api/assistant", "Ask Genie", assistantInput);
 route("delete", "/api/assistant", "Clear conversation", null, 204);
 route(
   "post",
-  "/api/photos",
-  "Find an illustrative food photo",
-  recipe.pick({ title: true, ingredients: true }),
-);
-route(
-  "post",
   "/api/share/{id}",
   "Create or revoke a link",
   z.strictObject({ enabled: z.boolean() }),

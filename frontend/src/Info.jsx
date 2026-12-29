@@ -9,7 +9,6 @@ import {
   MessageCircle,
   Printer,
 } from "lucide-react";
-import Photo from "./Photo";
 import { api } from "./api";
 const github = "https://github.com/Ishanx22",
   repo = github + "/RecipeApp";
@@ -59,7 +58,6 @@ function Shared() {
   return (
     <main className="shared">
       <div className="recipe-lead">
-        <Photo item={r} local />
         <div>
           <small>Shared recipe · Read only</small>
           <h1>{r.title}</h1>

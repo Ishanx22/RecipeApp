@@ -73,6 +73,7 @@ test("cookbook journey", async ({ page }) => {
   await button("Generate Recipe").click();
   const title = "Tomato & basil penne";
   await page.getByRole("heading", { name: title }).waitFor();
+  await expect(page.locator(".recipe-lead img")).toHaveCount(0);
   await shot("detail");
   await page.getByRole("checkbox").first().check();
   await button("Can I increase the protein?").click();
@@ -123,17 +124,12 @@ test("cookbook journey", async ({ page }) => {
     "aria-pressed",
     "true",
   );
-  await page
-    .locator(".shelf img")
-    .evaluateAll((images) => Promise.all(images.map((i) => i.decode())));
+  await expect(page.locator(".shelf img")).toHaveCount(0);
   await shot("library");
   await button("Favourites").click();
   await page.getByLabel("Search by title").fill("Tom");
   await button(title).waitFor();
-  await page
-    .locator(".shelf img")
-    .first()
-    .evaluate((i) => i.decode());
+  await expect(page.locator(".shelf img")).toHaveCount(0);
   await button(title).click();
   await button("Start Cooking").waitFor();
   await page.getByText(/Fold in white beans/).waitFor();

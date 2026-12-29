@@ -12,7 +12,6 @@ import {
 import { api, split } from "./api";
 import Genie from "./Genie";
 import Detail, { Modal } from "./Detail";
-import Photo from "./Photo";
 import { Preferences, Profile, Select } from "./Preferences";
 import {
   defaults,
@@ -276,21 +275,31 @@ function Cookbook({ version, detail, run, refresh }) {
           <div className="shelf">
             {data.recipes.map((r) => (
               <article key={r._id}>
-                <Photo item={r} compact />
+                <span className="folio">
+                  {r.cuisine && r.cuisine !== "Any" ? r.cuisine + " · " : ""}
+                  {r.ingredients.length}{" "}
+                  {r.ingredients.length === 1 ? "ingredient" : "ingredients"}
+                </span>
                 <h2>
                   <button className="plain" onClick={() => detail(r)}>
                     {r.title}
                   </button>
                 </h2>
-                <p>
+                <p className="preview">
+                  {r.ingredients.slice(0, 3).join(" · ")}
+                  {r.ingredients.length > 3 ? " …" : ""}
+                </p>
+                <p className="card-meta">
                   {r.minutes && (
                     <>
-                      <Clock /> {r.minutes} min ·{" "}
+                      <Clock /> <span>{r.minutes} min</span>
                     </>
                   )}
-                  {r.diet && r.diet !== "Any"
-                    ? r.diet
-                    : r.ingredients.length + " ingredients"}
+                  {r.diet && r.diet !== "Any" ? (
+                    <span>{r.diet}</span>
+                  ) : r.servings ? (
+                    <span>{r.servings} servings</span>
+                  ) : null}
                 </p>
                 <button
                   className="heart"

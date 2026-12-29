@@ -716,8 +716,49 @@ blockquote {
   margin-bottom: 32px;
 }
 .shelf article {
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  border-top: 5px solid var(--red);
+  background: #fbe3d5;
+
   position: relative;
   min-width: 0;
+}
+.shelf article:nth-child(3n + 2) {
+  background: #f9edcc;
+  border-color: #aa7209;
+}
+.shelf article:nth-child(3n) {
+  background: #e1ebdc;
+  border-color: var(--olive);
+}
+.folio {
+  padding-right: 43px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  min-height: 32px;
+}
+.preview {
+  margin: 14px 0 22px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card-meta span + span:before {
+  content: "·";
+  margin-right: 10px;
+}
+.card-meta {
+  margin: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid #292b2550;
+  font-weight: 600;
 }
 .shelf h2 {
   margin: 11px 0 0;
@@ -760,30 +801,6 @@ blockquote {
   margin: 0 auto 20px;
 }
 /* A recipe spread */
-.dish {
-  position: relative;
-  overflow: hidden;
-  border-radius: 5px;
-  aspect-ratio: 1.42;
-}
-.dish img {
-  height: 100%;
-  width: 100%;
-}
-.dish figcaption {
-  position: absolute;
-  bottom: 8px;
-  left: 8px;
-  background: #fffdf0ee;
-  padding: 2px 7px;
-  font-size: 0.74rem;
-  pointer-events: none;
-}
-.dish figcaption a {
-  pointer-events: auto;
-  position: relative;
-  z-index: 1;
-}
 .top {
   margin-bottom: 18px;
 }
@@ -819,17 +836,22 @@ blockquote {
   align-items: start;
 }
 .recipe-lead {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.13fr);
-  align-items: center;
-  gap: 4%;
-  margin-bottom: 38px;
+  border-top: 5px solid var(--red);
+  padding: clamp(20px, 2.5vw, 40px);
+  background: #faecd3;
+  margin-bottom: 30px;
 }
-.recipe-lead .dish {
-  aspect-ratio: auto;
-  height: 100%;
-  min-height: 370px;
-  max-height: 510px;
+.recipe-lead > div:before {
+  content: "";
+  float: right;
+  width: clamp(58px, 8vw, 110px);
+  aspect-ratio: 1.15;
+  background: url("/tomato.svg") center/contain no-repeat;
+  margin: 0 0 8px 16px;
+  transform: rotate(10deg);
+}
+.recipe-lead .actions {
+  clear: both;
 }
 .recipe-lead h1 {
   font-size: clamp(2rem, 3vw, 3.55rem);
@@ -1095,11 +1117,11 @@ dialog:has(.genie) {
   .working {
     animation: simmer 1.3s infinite ease-in-out;
   }
-  .dish img {
-    transition: transform 0.45s;
+  .shelf article {
+    transition: transform 0.24s;
   }
-  .shelf article:hover img {
-    transform: scale(1.04);
+  .shelf article:hover {
+    transform: translateY(-3px);
   }
   @supports (animation-timeline: view()) {
     .reveal > * {
@@ -1314,10 +1336,6 @@ dialog:has(.genie) {
   .sort select {
     padding: 8px 5px;
   }
-  .recipe-lead .dish {
-    min-height: 0;
-    height: 235px;
-  }
   .recipe-lead h1 {
     margin-bottom: 12px;
   }
@@ -1369,10 +1387,6 @@ dialog:has(.genie) {
   }
   .recipe-layout {
     display: block;
-  }
-  .recipe-lead .dish {
-    height: 220px;
-    min-height: 0;
   }
   body {
     background: white;

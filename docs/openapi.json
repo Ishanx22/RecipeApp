@@ -1946,57 +1946,6 @@
         }
       }
     },
-    "/api/photos": {
-      "post": {
-        "summary": "Find an illustrative food photo",
-        "parameters": [],
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Find an illustrative food photo"
-          },
-          "default": {
-            "description": "Error envelope described in API.md"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
-                  },
-                  "ingredients": {
-                    "minItems": 1,
-                    "maxItems": 50,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 300
-                    }
-                  }
-                },
-                "required": [
-                  "title",
-                  "ingredients"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/share/{id}": {
       "post": {
         "summary": "Create or revoke a link",
