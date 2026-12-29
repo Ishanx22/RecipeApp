@@ -5,7 +5,7 @@ import { z } from "zod";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { Recipe } from "../models/recipe.model.js";
 import { User } from "../models/user.model.js";
-import { recipe, query } from "../schemas/recipe.js";
+import { recipe, query, settings, preferences } from "../schemas/recipe.js";
 import { rankRecipes } from "../services/recommendation.service.js";
 const router = Router();
 router.use(authenticate);
@@ -68,8 +68,9 @@ router.get("/", async (req, res) => {
   res.json({ recipes, total, page, limit });
 });
 router.post("/recommendations", async (req, res) => {
-  const { ingredients } = z
+  const { ingredients, overrides } = z
     .strictObject({
+      overrides: settings.optional(),
       ingredients: z.array(z.string().trim().min(1).max(300)).min(1).max(20),
     })
     .parse(req.body);
@@ -82,26 +83,18 @@ router.post("/recommendations", async (req, res) => {
     User.findById(req.userId).select("settings").lean(),
   ]);
   res.json({
-    recommendations: rankRecipes(ingredients, items, 5, user?.settings),
+    recommendations: rankRecipes(
+      ingredients,
+      items,
+      4,
+      preferences({ ...user?.settings, ...overrides }),
+    ),
   });
 });
 function send(res, item) {
   if (!item) return res.status(404).json({ error: "Recipe not found" });
   res.json({ recipe: item });
 }
-router.get("/dashboard", async (req, res) => {
-  const owner = req.userId;
-  const [total, favorites, user] = await Promise.all([
-    Recipe.countDocuments({ owner }),
-    Recipe.find({ owner, favorite: true })
-      .sort({ createdAt: -1 })
-      .limit(5)
-      .select("title")
-      .lean(),
-    User.findById(owner).select("+generated").lean(),
-  ]);
-  res.json({ total, favorites, generated: user?.generated ?? [] });
-});
 router.get("/:id", async (req, res) =>
   send(
     res,

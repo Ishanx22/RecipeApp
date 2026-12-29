@@ -58,17 +58,14 @@ const swaps = new Map(
     tomato: "Canned tomatoes add acidity to cooked sauces.",
   }),
 );
+export function substitutions(ingredients, prefs) {
+  return [...unique(ingredients)]
+    .filter((x) => swaps.has(x) && !conflicts([swaps.get(x)], prefs))
+    .map((x) => x + " → " + swaps.get(x));
+}
 export function rankRecipes(available, recipes, limit = 5, prefs = {}) {
   const have = unique(available),
     excluded = unique(prefs.exclude ?? []);
-  const expiring = unique(
-    (prefs.expiry ?? [])
-      .filter(({ day }) => {
-        const delta = Date.parse(day) - Date.now();
-        return delta >= -86400000 && delta <= 3 * 86400000;
-      })
-      .map((x) => x.item),
-  );
   const candidates = [];
   for (const recipe of recipes) {
     const match = compare(have, recipe.ingredients);
@@ -83,11 +80,6 @@ export function rankRecipes(available, recipes, limit = 5, prefs = {}) {
       match.missing.length + " missing",
     ];
     let points = 100 * match.score - Math.min(10, match.missing.length);
-    const urgent = match.matched.filter((x) => expiring.has(x));
-    if (urgent.length) {
-      points += 8;
-      reasons.push("Use soon: " + urgent.join(", "));
-    }
     if (recipe.favorite) {
       points += 4;
       reasons.push("Favourite");

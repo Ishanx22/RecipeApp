@@ -10,34 +10,50 @@ const { redis } = await import("../src/config/redis.js");
 await connectDatabase();
 globalThis.fetch = async (_, options) => {
   const body = JSON.parse(options.body);
+  const input = JSON.parse(body.messages[1].content);
   if (body.max_tokens === 850) {
-    const { question } = JSON.parse(body.messages[1].content);
-    const answer = question.includes("shopping")
-      ? "You have tomato and pasta. Add fresh basil to finish the dish."
-      : "Cook the pasta until tender.";
+    const answer = input.question.includes("protein")
+      ? {
+          answer:
+            "Fold in white beans just before the pasta is ready. They add protein and make the sauce creamier.",
+          suggestion: "Higher protein",
+        }
+      : {
+          answer:
+            "Reserve a little pasta water before draining. Stir it into the tomatoes a spoonful at a time to help the sauce cling.",
+        };
     return Response.json({
-      choices: [
-        { message: { content: JSON.stringify({ answer, items: ["basil"] }) } },
-      ],
+      choices: [{ message: { content: JSON.stringify(answer) } }],
     });
   }
-  return Response.json({
-    choices: [
-      {
-        message: {
-          content: JSON.stringify({
-            title: "Tomato pasta",
-            ingredients: ["2 tomatoes", "200g pasta"],
-            instructions: [
-              "Boil pasta until tender.",
-              "Toss with cooked tomatoes.",
-            ],
-            servings: 2,
-            minutes: 20,
-          }),
-        },
-      },
+  const r = {
+    title: input.action
+      ? "Tomato pasta with white beans"
+      : "Tomato & basil penne",
+    minutes: 20,
+    servings: input.servings || 2,
+    difficulty: "Easy",
+    cuisine: "Italian",
+    diet: "Vegan",
+    calories: 420,
+    protein: 14,
+    ingredients: [
+      "200g pasta",
+      "2 ripe tomatoes",
+      "2 cloves garlic",
+      "1 tbsp olive oil",
+      "8 basil leaves",
+      ...(input.action ? ["100g white beans"] : []),
     ],
+    instructions: [
+      "Cook the pasta in salted water until just tender. Reserve a cup of cooking water before draining.",
+      "Heat the olive oil in a wide pan. Add sliced garlic and cook until fragrant.",
+      "Stir in the chopped tomatoes and simmer for eight minutes. Toss with the penne and a splash of pasta water.",
+      "Tear over the basil and serve immediately.",
+    ],
+  };
+  return Response.json({
+    choices: [{ message: { content: JSON.stringify(r) } }],
   });
 };
 const server = app.listen(5019, "127.0.0.1");

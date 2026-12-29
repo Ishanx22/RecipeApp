@@ -24,10 +24,18 @@ router.use((req, res, next) => {
 
 router.post("/register", authLimiter, register);
 router.post("/login", authLimiter, login);
-router.get("/me", authenticate, me);
+router.get(
+  "/me",
+  (req, res, next) =>
+    req.query.optional === "1" && !req.cookies?.rg_session
+      ? res.json({ user: null })
+      : next(),
+  authenticate,
+  me,
+);
 router.post("/logout", logout);
 
-import { settings } from "../schemas/recipe.js";
+import { settings, preferences } from "../schemas/recipe.js";
 import { User } from "../models/user.model.js";
 router.patch("/me", authenticate, async (req, res) => {
   const data = settings.parse(req.body);
@@ -41,7 +49,11 @@ router.patch("/me", authenticate, async (req, res) => {
   );
   if (!user) return res.status(401).json({ error: "Account unavailable" });
   res.json({
-    user: { id: user.id, username: user.username, settings: user.settings },
+    user: {
+      id: user.id,
+      username: user.username,
+      settings: preferences(user.settings),
+    },
   });
 });
 export default router;

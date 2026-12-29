@@ -69,6 +69,12 @@ route("post", "/api/auth/logout", "Clear cookie", null, 200, true);
 route("get", "/api/auth/me", "Current user");
 route("patch", "/api/auth/me", "Update kitchen settings", settings);
 route("post", "/api/generate", "Generate a recipe", generateInput);
+route(
+  "post",
+  "/api/generate/draft",
+  "Generate a variation of an unsaved recipe",
+  modification.safeExtend({ draft: recipe }),
+);
 route("post", "/api/generate/{id}", "Generate a variation", modification);
 route("post", "/api/recipes", "Save recipe", recipe, 201);
 route("get", "/api/recipes", "List owned recipes");
@@ -85,13 +91,19 @@ route(
   "/api/recipes/recommendations",
   "Rank saved recipes",
   z.strictObject({
+    overrides: settings.optional(),
     ingredients: z.array(z.string().min(1).max(300)).min(1).max(20),
   }),
 );
 route("get", "/api/assistant", "Load conversation");
 route("post", "/api/assistant", "Ask Genie", assistantInput);
 route("delete", "/api/assistant", "Clear conversation", null, 204);
-route("get", "/api/recipes/dashboard", "Kitchen summary");
+route(
+  "post",
+  "/api/photos",
+  "Find an illustrative food photo",
+  recipe.pick({ title: true, ingredients: true }),
+);
 route(
   "post",
   "/api/share/{id}",

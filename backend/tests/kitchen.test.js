@@ -52,7 +52,7 @@ test("assistant owns context and turns, handles failure and clear, sharing can b
     .send({
       diet: "Vegan",
       allergies: ["peanuts"],
-      pantry: ["rice", "peas"],
+
       goal: "High fibre",
     })
     .expect(200);
@@ -72,7 +72,10 @@ test("assistant owns context and turns, handles failure and clear, sharing can b
   );
   assert.equal((await a.get("/api/recipes?ingredient=egg")).body.total, 0);
   const question = "Can I make this with my pantry?";
-  await b.post("/api/assistant").send({ question, recipeId }).expect(404);
+  await b
+    .post("/api/assistant")
+    .send({ question, recipeId, pantry: ["rice", "peas"], servings: 3 })
+    .expect(404);
   await a
     .post("/api/assistant")
     .send({ question, owner: users[1] })
@@ -92,7 +95,10 @@ test("assistant owns context and turns, handles failure and clear, sharing can b
       choices: [
         {
           message: {
-            content: JSON.stringify({ answer: "Use peas.", items: ["rice"] }),
+            content: JSON.stringify({
+              answer: "Use peas.",
+              suggestion: "Quicker",
+            }),
           },
         },
       ],
@@ -100,16 +106,32 @@ test("assistant owns context and turns, handles failure and clear, sharing can b
   };
   const answer = await a
     .post("/api/assistant")
-    .send({ question, recipeId })
+    .send({ question, recipeId, pantry: ["rice", "peas"], servings: 3 })
     .expect(200);
-  assert.deepEqual(answer.body.turn.items, []);
+  assert.equal(answer.body.turn.suggestion, "Quicker");
+  assert.equal(context.active.requestedServings, 3);
   assert.equal(context.active.title, "Pilaf");
   assert.deepEqual(context.ingredients, ["rice", "peas"]);
   assert.equal(context.preferences.diet, "Vegan");
-  assert.equal(context.history.length, 1);
+  assert.equal(context.history.length, 0);
   assert.equal((await b.get("/api/assistant")).body.turns.length, 0);
+  await a
+    .post("/api/assistant")
+    .send({
+      question,
+      draft: { ...meal, instructions: ["Use a different method."] },
+    })
+    .expect(200);
+  assert.equal(context.history.length, 0);
+  await a.post("/api/assistant").send({ question, recipeId }).expect(200);
+  assert.equal(context.history.length, 1);
+  await a
+    .patch("/api/auth/me")
+    .send({ shopping: ["rice"] })
+    .expect(400);
+  await a.get("/api/recipes/dashboard").expect(400);
   await b.delete("/api/assistant").expect(204);
-  assert.equal((await a.get("/api/assistant")).body.turns.length, 2);
+  assert.equal((await a.get("/api/assistant")).body.turns.length, 4);
   await a.delete("/api/assistant").expect(204);
   assert.equal((await a.get("/api/assistant")).body.turns.length, 0);
   const url = "/api/share/" + recipeId;

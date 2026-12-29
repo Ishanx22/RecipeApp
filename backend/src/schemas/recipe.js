@@ -27,16 +27,41 @@ const cuisine = z.enum([
   "American",
 ]);
 const difficulty = z.enum(["Any", "Easy", "Intermediate", "Advanced"]);
+export function proteinOptions(diet) {
+  const plant = ["Tofu", "Lentils", "Chickpeas"];
+  if (diet === "Vegan") return plant;
+  const veggie = [...plant, "Paneer"];
+  if (["Vegetarian", "Jain"].includes(diet)) return veggie;
+  if (diet === "Eggetarian") return [...veggie, "Eggs"];
+  if (diet === "Pescatarian") return [...veggie, "Fish", "Seafood", "Eggs"];
+  return [
+    ...veggie,
+    "Chicken",
+    "Eggs",
+    "Fish",
+    "Seafood",
+    "Mutton",
+    "Other meats",
+  ];
+}
+export function preferences(raw = {}) {
+  const data = Object.fromEntries(
+    Object.keys(defaults)
+      .filter((k) => raw[k] != null)
+      .map((k) => [k, raw[k]]),
+  );
+  if (data.proteins)
+    data.proteins = data.proteins.filter((x) =>
+      proteinOptions(data.diet).includes(x),
+    );
+  return data;
+}
 const defaults = {
   diet,
   cuisine,
   exclude: foods,
   allergies: foods,
-  proteins: z
-    .array(
-      z.enum(["Chicken", "Eggs", "Fish", "Seafood", "Mutton", "Other meats"]),
-    )
-    .max(6),
+  proteins: z.array(z.enum(proteinOptions("Any"))).max(10),
   goal: z.enum([
     "Any",
     "High protein",
@@ -56,19 +81,16 @@ export const settings = z
     ...defaults,
     calories: count(5000).nullable(),
     protein: count(500).nullable(),
-    pantry: foods,
-    expiry: z.array(z.strictObject({ item: food, day: z.iso.date() })).max(20),
-    checked: z.array(text(300)).max(150),
-    shopping: z.array(text(300)).max(150),
-    plan: z
-      .array(z.strictObject({ day: z.iso.date(), title: text(200) }))
-      .max(60),
   })
   .partial();
 export const generateInput = z
   .strictObject({ ...defaults })
   .partial()
-  .extend({ ingredients: foods.min(1) });
+  .extend({
+    ingredients: foods.min(1),
+    calories: count(5000).nullable().optional(),
+    protein: count(500).nullable().optional(),
+  });
 export const recipe = z.strictObject({
   title: text(200),
   ingredients: list(300),
@@ -85,16 +107,19 @@ export const recipe = z.strictObject({
     })
     .partial().shape,
 });
+export const actions = [
+  "Higher protein",
+  "Vegetarian",
+  "Vegan",
+  "Quicker",
+  "Budget friendly",
+  "Resize",
+];
 export const modification = z
   .strictObject({
-    action: z.enum([
-      "Higher protein",
-      "Vegetarian",
-      "Vegan",
-      "Quicker",
-      "Budget friendly",
-      "Resize",
-    ]),
+    action: z.enum(actions),
+    preferences: settings.optional(),
+    draft: recipe.optional(),
     servings: count(24).optional(),
   })
   .refine((v) => v.action !== "Resize" || v.servings);
@@ -118,5 +143,7 @@ export const assistantInput = z.strictObject({
     .regex(/^[a-f0-9]{24}$/)
     .optional(),
   draft: recipe.optional(),
+  servings: count(24).optional(),
+  preferences: settings.optional(),
   pantry: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
 });

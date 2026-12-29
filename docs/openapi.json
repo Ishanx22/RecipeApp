@@ -231,11 +231,15 @@
                     }
                   },
                   "proteins": {
-                    "maxItems": 6,
+                    "maxItems": 10,
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
+                        "Tofu",
+                        "Lentils",
+                        "Chickpeas",
+                        "Paneer",
                         "Chicken",
                         "Eggs",
                         "Fish",
@@ -298,83 +302,6 @@
                         "type": "null"
                       }
                     ]
-                  },
-                  "pantry": {
-                    "maxItems": 20,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 100,
-                      "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
-                    }
-                  },
-                  "expiry": {
-                    "maxItems": 20,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "item": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 100,
-                          "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
-                        },
-                        "day": {
-                          "type": "string",
-                          "format": "date",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-                        }
-                      },
-                      "required": [
-                        "item",
-                        "day"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "checked": {
-                    "maxItems": 150,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 300
-                    }
-                  },
-                  "shopping": {
-                    "maxItems": 150,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 300
-                    }
-                  },
-                  "plan": {
-                    "maxItems": 60,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "day": {
-                          "type": "string",
-                          "format": "date",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-                        },
-                        "title": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        }
-                      },
-                      "required": [
-                        "day",
-                        "title"
-                      ],
-                      "additionalProperties": false
-                    }
                   }
                 },
                 "additionalProperties": false
@@ -455,11 +382,15 @@
                     }
                   },
                   "proteins": {
-                    "maxItems": 6,
+                    "maxItems": 10,
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
+                        "Tofu",
+                        "Lentils",
+                        "Chickpeas",
+                        "Paneer",
                         "Chicken",
                         "Eggs",
                         "Fish",
@@ -500,14 +431,28 @@
                     "maximum": 24
                   },
                   "calories": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 5000
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 5000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "protein": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 500
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "ingredients": {
                     "minItems": 1,
@@ -523,6 +468,274 @@
                 },
                 "required": [
                   "ingredients"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/generate/draft": {
+      "post": {
+        "summary": "Generate a variation of an unsaved recipe",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Generate a variation of an unsaved recipe"
+          },
+          "default": {
+            "description": "Error envelope described in API.md"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "Higher protein",
+                      "Vegetarian",
+                      "Vegan",
+                      "Quicker",
+                      "Budget friendly",
+                      "Resize"
+                    ]
+                  },
+                  "preferences": {
+                    "type": "object",
+                    "properties": {
+                      "diet": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Vegetarian",
+                          "Omnivore",
+                          "Vegan",
+                          "Eggetarian",
+                          "Pescatarian",
+                          "Jain"
+                        ]
+                      },
+                      "cuisine": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Indian",
+                          "Italian",
+                          "Mexican",
+                          "Thai",
+                          "Chinese",
+                          "Mediterranean",
+                          "Japanese",
+                          "American"
+                        ]
+                      },
+                      "exclude": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
+                        }
+                      },
+                      "allergies": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
+                        }
+                      },
+                      "proteins": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "Tofu",
+                            "Lentils",
+                            "Chickpeas",
+                            "Paneer",
+                            "Chicken",
+                            "Eggs",
+                            "Fish",
+                            "Seafood",
+                            "Mutton",
+                            "Other meats"
+                          ]
+                        }
+                      },
+                      "goal": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "High protein",
+                          "Low carbohydrate",
+                          "High fibre",
+                          "Balanced",
+                          "Low fat"
+                        ]
+                      },
+                      "minutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 720
+                      },
+                      "difficulty": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Easy",
+                          "Intermediate",
+                          "Advanced"
+                        ]
+                      },
+                      "servings": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 24
+                      },
+                      "calories": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 5000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "protein": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 500
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "draft": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "ingredients": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "instructions": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        }
+                      },
+                      "diet": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Vegetarian",
+                          "Omnivore",
+                          "Vegan",
+                          "Eggetarian",
+                          "Pescatarian",
+                          "Jain"
+                        ]
+                      },
+                      "cuisine": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Indian",
+                          "Italian",
+                          "Mexican",
+                          "Thai",
+                          "Chinese",
+                          "Mediterranean",
+                          "Japanese",
+                          "American"
+                        ]
+                      },
+                      "difficulty": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Easy",
+                          "Intermediate",
+                          "Advanced"
+                        ]
+                      },
+                      "minutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1440
+                      },
+                      "servings": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 24
+                      },
+                      "calories": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 10000
+                      },
+                      "protein": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1000
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "ingredients",
+                      "instructions"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "servings": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 24
+                  }
+                },
+                "required": [
+                  "action",
+                  "draft"
                 ],
                 "additionalProperties": false
               }
@@ -575,6 +788,222 @@
                       "Budget friendly",
                       "Resize"
                     ]
+                  },
+                  "preferences": {
+                    "type": "object",
+                    "properties": {
+                      "diet": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Vegetarian",
+                          "Omnivore",
+                          "Vegan",
+                          "Eggetarian",
+                          "Pescatarian",
+                          "Jain"
+                        ]
+                      },
+                      "cuisine": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Indian",
+                          "Italian",
+                          "Mexican",
+                          "Thai",
+                          "Chinese",
+                          "Mediterranean",
+                          "Japanese",
+                          "American"
+                        ]
+                      },
+                      "exclude": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
+                        }
+                      },
+                      "allergies": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
+                        }
+                      },
+                      "proteins": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "Tofu",
+                            "Lentils",
+                            "Chickpeas",
+                            "Paneer",
+                            "Chicken",
+                            "Eggs",
+                            "Fish",
+                            "Seafood",
+                            "Mutton",
+                            "Other meats"
+                          ]
+                        }
+                      },
+                      "goal": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "High protein",
+                          "Low carbohydrate",
+                          "High fibre",
+                          "Balanced",
+                          "Low fat"
+                        ]
+                      },
+                      "minutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 720
+                      },
+                      "difficulty": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Easy",
+                          "Intermediate",
+                          "Advanced"
+                        ]
+                      },
+                      "servings": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 24
+                      },
+                      "calories": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 5000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "protein": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 500
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "draft": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "ingredients": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "instructions": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        }
+                      },
+                      "diet": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Vegetarian",
+                          "Omnivore",
+                          "Vegan",
+                          "Eggetarian",
+                          "Pescatarian",
+                          "Jain"
+                        ]
+                      },
+                      "cuisine": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Indian",
+                          "Italian",
+                          "Mexican",
+                          "Thai",
+                          "Chinese",
+                          "Mediterranean",
+                          "Japanese",
+                          "American"
+                        ]
+                      },
+                      "difficulty": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Easy",
+                          "Intermediate",
+                          "Advanced"
+                        ]
+                      },
+                      "minutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1440
+                      },
+                      "servings": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 24
+                      },
+                      "calories": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 10000
+                      },
+                      "protein": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1000
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "ingredients",
+                      "instructions"
+                    ],
+                    "additionalProperties": false
                   },
                   "servings": {
                     "type": "integer",
@@ -1063,6 +1492,131 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "overrides": {
+                    "type": "object",
+                    "properties": {
+                      "diet": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Vegetarian",
+                          "Omnivore",
+                          "Vegan",
+                          "Eggetarian",
+                          "Pescatarian",
+                          "Jain"
+                        ]
+                      },
+                      "cuisine": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Indian",
+                          "Italian",
+                          "Mexican",
+                          "Thai",
+                          "Chinese",
+                          "Mediterranean",
+                          "Japanese",
+                          "American"
+                        ]
+                      },
+                      "exclude": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
+                        }
+                      },
+                      "allergies": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
+                        }
+                      },
+                      "proteins": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "Tofu",
+                            "Lentils",
+                            "Chickpeas",
+                            "Paneer",
+                            "Chicken",
+                            "Eggs",
+                            "Fish",
+                            "Seafood",
+                            "Mutton",
+                            "Other meats"
+                          ]
+                        }
+                      },
+                      "goal": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "High protein",
+                          "Low carbohydrate",
+                          "High fibre",
+                          "Balanced",
+                          "Low fat"
+                        ]
+                      },
+                      "minutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 720
+                      },
+                      "difficulty": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Easy",
+                          "Intermediate",
+                          "Advanced"
+                        ]
+                      },
+                      "servings": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 24
+                      },
+                      "calories": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 5000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "protein": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 500
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
                   "ingredients": {
                     "minItems": 1,
                     "maxItems": 20,
@@ -1225,6 +1779,136 @@
                     ],
                     "additionalProperties": false
                   },
+                  "servings": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 24
+                  },
+                  "preferences": {
+                    "type": "object",
+                    "properties": {
+                      "diet": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Vegetarian",
+                          "Omnivore",
+                          "Vegan",
+                          "Eggetarian",
+                          "Pescatarian",
+                          "Jain"
+                        ]
+                      },
+                      "cuisine": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Indian",
+                          "Italian",
+                          "Mexican",
+                          "Thai",
+                          "Chinese",
+                          "Mediterranean",
+                          "Japanese",
+                          "American"
+                        ]
+                      },
+                      "exclude": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
+                        }
+                      },
+                      "allergies": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[\\p{L}\\p{M}\\d½¼¾./' -]+$"
+                        }
+                      },
+                      "proteins": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "Tofu",
+                            "Lentils",
+                            "Chickpeas",
+                            "Paneer",
+                            "Chicken",
+                            "Eggs",
+                            "Fish",
+                            "Seafood",
+                            "Mutton",
+                            "Other meats"
+                          ]
+                        }
+                      },
+                      "goal": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "High protein",
+                          "Low carbohydrate",
+                          "High fibre",
+                          "Balanced",
+                          "Low fat"
+                        ]
+                      },
+                      "minutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 720
+                      },
+                      "difficulty": {
+                        "type": "string",
+                        "enum": [
+                          "Any",
+                          "Easy",
+                          "Intermediate",
+                          "Advanced"
+                        ]
+                      },
+                      "servings": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 24
+                      },
+                      "calories": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 5000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "protein": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 500
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
                   "pantry": {
                     "maxItems": 20,
                     "type": "array",
@@ -1262,9 +1946,9 @@
         }
       }
     },
-    "/api/recipes/dashboard": {
-      "get": {
-        "summary": "Kitchen summary",
+    "/api/photos": {
+      "post": {
+        "summary": "Find an illustrative food photo",
         "parameters": [],
         "security": [
           {
@@ -1273,10 +1957,42 @@
         ],
         "responses": {
           "200": {
-            "description": "Kitchen summary"
+            "description": "Find an illustrative food photo"
           },
           "default": {
             "description": "Error envelope described in API.md"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "ingredients": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  }
+                },
+                "required": [
+                  "title",
+                  "ingredients"
+                ],
+                "additionalProperties": false
+              }
+            }
           }
         }
       }
