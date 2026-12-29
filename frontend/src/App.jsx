@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import './App.css';
 
@@ -13,10 +14,40 @@ import Aurora from "./components/Aurora";
 
 // ProtectedRoute component
 function ProtectedRoute({ children }) {
-  const user = localStorage.getItem("user");
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
+  const [status, setStatus] = useState("checking");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function checkSession() {
+      try {
+        const response = await fetch("/api/auth/me", {
+          credentials: "same-origin",
+          signal: controller.signal
+        });
+
+        if (response.status === 401) {
+          setStatus("unauthenticated");
+        } else if (response.ok) {
+          setStatus("authenticated");
+        } else {
+          setStatus("error");
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setStatus("error");
+        }
+      }
+    }
+
+    checkSession();
+    return () => controller.abort();
+  }, []);
+
+  if (status === "checking") return <p>Checking session...</p>;
+  if (status === "error") return <p>Unable to check session. Please refresh and try again.</p>;
+  if (status === "unauthenticated") return <Navigate to="/login" replace />;
+
   return children;
 }
 

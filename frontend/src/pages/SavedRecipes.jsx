@@ -1,9 +1,38 @@
+import { useEffect, useState } from "react";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
 
 function SavedRecipes() {
-  const user = JSON.parse(localStorage.getItem("user")) || {};
-  const savedRecipes = user.savedRecipes || [];
+  const [savedRecipes, setSavedRecipes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadRecipes() {
+      try {
+        const response = await fetch("/api/recipes", {
+          credentials: "same-origin",
+          signal: controller.signal
+        });
+
+        if (!response.ok) throw new Error("Could not load recipes");
+
+        const data = await response.json();
+        setSavedRecipes(data.recipes);
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          setError("Could not load recipes. Please try again.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+
+    loadRecipes();
+    return () => controller.abort();
+  }, []);
 
   return (
     <>
@@ -17,12 +46,16 @@ function SavedRecipes() {
   All your favorite recipes in one place — saved for quick access whenever you want to cook something you love.
 </p>
 
-        {savedRecipes.length === 0 ? (
+        {loading ? (
+          <p>Loading recipes...</p>
+        ) : error ? (
+          <p>{error}</p>
+        ) : savedRecipes.length === 0 ? (
           <p>No saved recipes yet.</p>
         ) : (
           savedRecipes.map((recipe, index) => (
             <div
-              key={index}
+              key={recipe._id}
               style={{
                 marginBottom: "20px",
                 padding: "2rem",

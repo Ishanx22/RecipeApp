@@ -1,5 +1,4 @@
 import { useState } from "react";
-import axios from "axios";
 import { useNavigate, Link } from "react-router-dom";
 import "./Signup.css";
 
@@ -9,23 +8,31 @@ function Signup() {
     const [error, setError] = useState("");
     const navigate = useNavigate();
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         setError("");
 
-        axios.post("http://localhost:5001/register", { username, password })
-            .then(result => {
-                console.log(result);
-                navigate("/login");
-            })
-            .catch(err => {
-                if (err.response && err.response.data.message) {
-                    setError(err.response.data.message);
-                } else {
-                    setError("Something went wrong. Please try again.");
-                }
+        try {
+            const response = await fetch("/api/auth/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "same-origin",
+                body: JSON.stringify({ username, password })
             });
+
+            const data = await response.json();
+            if (!response.ok) {
+                setError(data.error || "Registration failed.");
+                return;
+            }
+
+            localStorage.removeItem("user");
+            navigate("/");
+        } catch {
+            setError("Unable to connect. Please try again.");
+        }
     };
+
 
     return (
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: "50px" }}>

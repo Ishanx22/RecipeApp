@@ -1,5 +1,4 @@
 import { useState } from "react";
-import axios from "axios";
 import { useNavigate, Link } from "react-router-dom";
 
 function Login() {
@@ -9,28 +8,31 @@ function Login() {
 
   const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
-  e.preventDefault();
-  setMessage("");
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setMessage("");
 
-  axios
-    .post("http://localhost:5001/login", { username, password })
-    .then((result) => {
-      const data = result.data;
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ username, password })
+      });
 
-      if (data.status === "Success") {
-        // Save user object in localStorage for frontend session
-        localStorage.setItem("user", JSON.stringify(data.user));
-        navigate("/");
-      } else {
-        // Show error message
-        setMessage(data.message);
+      const data = await response.json();
+      if (!response.ok) {
+        setMessage(data.error || "Login failed.");
+        return;
       }
-    })
-    .catch(() => {
-      setMessage("Something went wrong. Please try again.");
-    });
-};
+
+      localStorage.removeItem("user");
+      navigate("/");
+    } catch {
+      setMessage("Unable to connect. Please try again.");
+    }
+  };
+
 
 
   return (

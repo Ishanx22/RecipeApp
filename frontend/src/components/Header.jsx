@@ -49,9 +49,18 @@ export default function Header() {
 
           <button
           className="nav-button"
-          onClick={() => {
-            localStorage.removeItem("user"); // clear logged-in user
-            navigate("/login"); // redirect to login page
+          onClick={async () => {
+            try {
+              const response = await fetch("/api/auth/logout", {
+                method: "POST",
+                credentials: "same-origin"
+              });
+              if (!response.ok) throw new Error("Logout failed");
+              localStorage.removeItem("user");
+              navigate("/login");
+            } catch {
+              alert("Unable to log out. Please try again.");
+            }
           }}
         >
           LogOut

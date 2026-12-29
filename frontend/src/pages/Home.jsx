@@ -8,10 +8,14 @@ export default function Home() {
   const [ingredient, setIngredient] = useState("");
   const [items, setItems] = useState([]);
   const [recipe, setRecipe] = useState("");
+  const [structuredRecipe, setStructuredRecipe] = useState(null);
   const [loading, setLoading] = useState(false);
   const [calories, setCalories] = useState("");
   const [protein, setProtein] = useState("");
   const [showPopup, setShowPopup] = useState(false);
+  const [recommendations, setRecommendations] = useState(null);
+  const [recommendationError, setRecommendationError] = useState("");
+  const [findingMatches, setFindingMatches] = useState(false);
 
   function handleChange(event) {
     setIngredient(event.target.value);
@@ -36,78 +40,99 @@ export default function Home() {
     alert("📋 Recipe copied to clipboard!");
   }
 
+  async function handleFindMatches() {
+    setFindingMatches(true);
+    setRecommendationError("");
+    setRecommendations(null);
+
+    try {
+      const response = await fetch("/api/recipes/recommendations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ ingredients: items })
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Could not find matches");
+      }
+      setRecommendations(data.recommendations);
+    } catch (error) {
+      setRecommendationError(error.message || "Could not find matches");
+    } finally {
+      setFindingMatches(false);
+    }
+  }
+
   async function handleGetRecipe() {
     setLoading(true);
     setRecipe("");
-
-    let prompt = `Suggest a recipe using these ingredients: ${items.join(
-      ", "
-    )}. Only use the listed ingredients nothing else apart from basic stuff. Only output the recipe title, ingredients, and instructions. Do not include internal thoughts or explanations.`;
-
-    if (calories.trim()) {
-      prompt += ` Limit total calories to around ${calories} kcal.`;
-    }
-    if (protein.trim()) {
-      prompt += ` Try to include at least ${protein}g of protein.`;
-    }
+    setStructuredRecipe(null);
 
     try {
-      const API_BASE = import.meta.env.VITE_API_BASE || "/api";
-      const response = await fetch(`${API_BASE}/chatgpt`, {
+      const response = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt }),
+        credentials: "same-origin",
+        body: JSON.stringify({ ingredients: items })
       });
 
+      const data = await response.json();
       if (!response.ok) {
-        const text = await response.text();
-        throw new Error(`HTTP ${response.status}: ${text}`);
+        throw new Error(data.error || "Recipe generation failed");
       }
 
-      const data = await response.json();
-      const cleanedReply = data.reply || "❌ No recipe returned";
-
-      setRecipe(cleanedReply);
+      const generated = data.recipe;
+      setStructuredRecipe(generated);
+      setRecipe(
+        `${generated.title}\n\nIngredients:\n` +
+        generated.ingredients.map(item => `- ${item}`).join("\n") +
+        "\n\nInstructions:\n" +
+        generated.instructions.map((step, i) => `${i + 1}. ${step}`).join("\n")
+      );
       setShowPopup(true);
-    } catch (err) {
-      console.error("Error fetching recipe:", err);
-      setRecipe("❌ Failed to fetch recipe");
+    } catch (error) {
+      alert(error.message || "Could not generate recipe");
     } finally {
       setLoading(false);
     }
   }
 
   async function handleSaveRecipe() {
-    if (!recipe) return;
+    if (!recipe || !structuredRecipe) return;
 
-    const parsedRecipe = parseRecipe(recipe);
+    const parsedRecipe = structuredRecipe;
 
-    const storedUser = JSON.parse(localStorage.getItem("user"));
-    if (!storedUser || !storedUser._id) {
-      alert("❌ User not logged in");
+    if (
+      !parsedRecipe.title ||
+      parsedRecipe.ingredients.length === 0 ||
+      parsedRecipe.instructions.length === 0
+    ) {
+      alert("Could not read the recipe format. Please generate it again.");
       return;
     }
 
-    const userId = storedUser._id;
-
     try {
-      const response = await fetch("http://localhost:5001/save-recipe", {
+      const response = await fetch("/api/recipes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, recipe: parsedRecipe }),
+        credentials: "same-origin",
+        body: JSON.stringify(parsedRecipe)
       });
 
-      const updatedUser = await response.json();
-      if (!updatedUser || updatedUser.error) {
-        alert("❌ Failed to save recipe");
+      if (response.status === 401) {
+        alert("Your session has expired. Please log in again.");
         return;
       }
 
-      localStorage.setItem("user", JSON.stringify(updatedUser));
-      alert("✅ Recipe saved successfully!");
-    } catch (err) {
-      console.error("Error saving recipe:", err);
-      alert("❌ Failed to save recipe");
+      if (!response.ok) {
+        throw new Error("Could not save recipe");
+      }
+
+      alert("Recipe saved successfully!");
+    } catch {
+      alert("Could not save recipe. Please try again.");
     }
   }
 
@@ -168,7 +193,7 @@ export default function Home() {
             placeholder="Add an ingredient"
           />
 
-          <div className="optional-inputs">
+          <div className="optional-inputs" style={{ display: "none" }}>
             <div>
               <label>Calories (kcal)</label>
               <input
@@ -210,6 +235,36 @@ export default function Home() {
                 <li key={index}>✧ {item}</li>
               ))}
             </ul>
+          </div>
+        )}
+
+        <button
+          className="Submit"
+          onClick={handleFindMatches}
+          disabled={items.length === 0 || findingMatches}
+        >
+          {findingMatches ? "Finding matches..." : "Find Saved Matches"}
+        </button>
+
+        {recommendationError && <p>{recommendationError}</p>}
+
+        {recommendations && (
+          <div className="recipe-box">
+            <h3>Saved recipe matches</h3>
+            {recommendations.length === 0 ? (
+              <p>No exact ingredient matches found.</p>
+            ) : (
+              <ul>
+                {recommendations.map(({ recipe: saved, match }) => (
+                  <li key={saved._id}>
+                    <strong>{saved.title}</strong>
+                    {" — "}{Math.round(match.score * 100)}% matched
+                    {match.missing.length > 0 &&
+                      `; missing: ${match.missing.join(", ")}`}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
 
