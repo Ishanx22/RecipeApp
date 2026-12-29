@@ -19,7 +19,7 @@ Use new, project-specific accounts or workspaces with **no payment method**. Sto
 | --- | --- |
 | NODE_ENV | development, test or production |
 | PORT | 5001 locally, hosted port supplied by Render |
-| MONGO_URI | mongodb://127.0.0.1:27018/recipegenie locally. Dedicated Atlas SRV connection for hosting |
+| MONGO_URI | mongodb://127.0.0.1:27018/recipegenie_v2 locally. Dedicated Atlas SRV connection for hosting |
 | REDIS_URL | redis://127.0.0.1:6380 locally. Hosted TLS URL beginning rediss:// or omit entirely |
 | APP_ORIGIN | http://localhost:5173 locally. Exact public HTTPS origin in production |
 | JWT_SECRET | 64 random hex characters. Keep separate per environment |
@@ -38,3 +38,13 @@ Use new, project-specific accounts or workspaces with **no payment method**. Sto
 6. Keep one replica for in-memory rate limits and single-flight. Shared IPs can hit limits. Public signups can exhaust storage or inference quota. For a widely shared demo add signup gating, shared rate limits and account cleanup. Disable access or suspend the service when the demo ends.
 
 For local verification run the build and smoke commands in the README. The smoke script creates a disposable container with a fresh signing secret on the recipegenie_default network and no provider key. It checks the non-root UID, SPA fallback and both dependencies and removes the container on exit.
+
+## Preflight checklist for this branch
+
+- [ ] Sign in to GitHub with access to Ishanx22/RecipeApp. Connect only this repository to a free Render workspace. No GitHub Actions secrets are required.
+- [ ] Create a separate [Atlas Free account or project](https://www.mongodb.com/company/blog/product-release-announcements/free-your-genius-on-mongodb-atlas-free-tier). Select M0. Create a database user restricted to readWrite on recipegenie_v2 and put that database name in MONGO_URI. Allow only the Render service outbound ranges. Never reuse SignalOps resources.
+- [ ] Review render.yaml and select the published feature branch in Render. Confirm Dockerfile.backend, free compute, no persistent disk, no paid add-ons and manual deployments. The service name may need to be unique. Supply APP_ORIGIN as the actual HTTPS origin without a path. If the service hostname or egress addresses are assigned after creation, update the origin and allowlist before retrying the first deploy.
+- [ ] Generate JWT_SECRET with a password manager as 64 random hexadecimal characters. Store it and MONGO_URI only in Render's environment settings. Render supplies PORT. The blueprint supplies NODE_ENV, AI_MODEL and TRUST_PROXY_HOPS. CACHE_TTL can stay unset.
+- [ ] For AI generation create a dedicated free OpenRouter account and key. Set OPENROUTER_API_KEY only after checking [free limits](https://openrouter.ai/docs/api_reference/limits). Keep purchases and automatic top-ups disabled. Leave the key absent for a demo without generation.
+- [ ] Optional caching requires a separate card-free Upstash account and free Redis database. Use the rediss connection URL for REDIS_URL. Otherwise omit the variable.
+- [ ] Check for any card prompt or billing change at each step and stop if encountered. Verify readiness, HTTPS session cookies, generation and logout. Record a public URL only after successful deployment.

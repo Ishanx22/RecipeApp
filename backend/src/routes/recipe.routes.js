@@ -85,6 +85,7 @@ router.patch("/:id", async (req, res) => {
         ...(update.title
           ? {
               $unset: {
+                ...(!update.diet ? { diet: 1 } : {}),
                 ...(!update.calories ? { calories: 1 } : {}),
                 ...(!update.protein ? { protein: 1 } : {}),
               },

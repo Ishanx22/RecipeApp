@@ -439,7 +439,7 @@ function Detail({ item: r, run, open, notify, shopping, save, s, refresh }) {
           e.preventDefault();
           const data = new FormData(e.target);
           const body = Object.fromEntries(
-            ["minutes", "servings", "diet", "cuisine", "difficulty"]
+            ["minutes", "servings", "cuisine", "difficulty"]
               .filter((x) => r[x])
               .map((x) => [x, r[x]]),
           );
@@ -450,6 +450,12 @@ function Detail({ item: r, run, open, notify, shopping, save, s, refresh }) {
               .split("\n")
               .map((v) => v.trim())
               .filter(Boolean);
+          // Preserve estimates and dietary labels only for unchanged ingredients.
+          if (JSON.stringify(body.ingredients) === JSON.stringify(r.ingredients)) {
+            for (const key of ["diet", "calories", "protein"]) {
+              if (r[key] !== undefined) body[key] = r[key];
+            }
+          }
           if (r._id) run(() => persist(body));
           else {
             open(body);

@@ -13,14 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
-    env:
-      NODE_ENV: test
-      PORT: 5001
-      MONGO_URI: mongodb://127.0.0.1:27018/recipegenie_ci
-      REDIS_URL: redis://127.0.0.1:6380
-      APP_ORIGIN: http://localhost:5173
-      OPENROUTER_API_KEY: test-only-placeholder
-
     steps:
       - uses: actions/checkout@v4
 
@@ -31,12 +23,6 @@ jobs:
           cache-dependency-path: |
             backend/package-lock.json
             frontend/package-lock.json
-
-      - name: Generate temporary JWT secret
-        run: |
-          SECRET=$(openssl rand -hex 32)
-          echo "::add-mask::$SECRET"
-          echo "JWT_SECRET=$SECRET" >> "$GITHUB_ENV"
 
       - name: Start MongoDB and Redis
         run: docker compose -p recipegenie-ci up -d --wait

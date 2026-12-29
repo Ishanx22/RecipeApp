@@ -20,7 +20,7 @@ For 1,000 synthetic rows under one owner, the recent-first query returned 20, ex
 
 ## Frontend
 
-Run npm ci and npm run build inside frontend at checkpoint ecb5bfc and the current branch in separate checkouts. Vite 7.3.8 reported 552.98 kB initial minified JS (185.59 gzip) before and 246.29 kB (80.12 gzip) after, a 55.5% reduction before compression. Kitchen loads separately at 15.12 kB (5.44 gzip). Images, fonts and CSS are excluded.
+Run npm ci and npm run build inside frontend at checkpoint ecb5bfc and the current branch in separate checkouts. Vite 7.3.8 reported 552.98 kB initial minified JS (185.59 gzip) before and 246.29 kB (80.12 gzip) after, a 55.5% reduction before compression. Kitchen loads separately at 15.25 kB (5.49 gzip). Images, fonts and CSS are excluded.
 
 ## Offline checks
 

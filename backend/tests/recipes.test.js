@@ -132,8 +132,14 @@ test("recipes require login and are isolated by owner", async () => {
   };
   await first
     .patch("/api/recipes/" + recipeId)
+    .send({ ...edited, ingredients: ["tofu"], diet: "Vegan", calories: 200 })
+    .expect(200);
+  const changed = await first
+    .patch("/api/recipes/" + recipeId)
     .send(edited)
     .expect(200);
+  assert.equal(changed.body.recipe.diet, undefined);
+  assert.equal(changed.body.recipe.calories, undefined);
   await first.post("/api/recipes").send(edited).expect(409);
   await first
     .patch("/api/recipes/" + recipeId)
