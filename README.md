@@ -17,7 +17,7 @@ Turn ingredients into a recipe, ask questions as you cook and keep your favourit
 
 ## Screenshots
 
-Playwright captures use synthetic accounts, a deterministic provider and local category photos. Run the browser tests for captures at 375, 768, 1440 and 1920 CSS pixels.
+Playwright captures use synthetic accounts and a deterministic provider. Run the browser tests for captures at 375, 768, 1440 and 1920 CSS pixels.
 
 [Login](docs/screenshots/login1440.png) · [Registration](docs/screenshots/signup1440.png) · [Generator](docs/screenshots/studio1440.png) · [Mobile generator](docs/screenshots/studio375.png) · [Mobile Genie](docs/screenshots/chat375.png) · [Cooking](docs/screenshots/cook1440.png) · [Cookbook](docs/screenshots/library1440.png) · [Saved recipe](docs/screenshots/saved1440.png) · [Shared recipe](docs/screenshots/shared1440.png) · [About](docs/screenshots/about1440.png) · [Contact](docs/screenshots/contact1440.png)
 
@@ -58,12 +58,12 @@ Tests use local MongoDB on 27018 and Redis on 6380 with mock AI. Playwright need
 
 ## Limits and privacy
 
-Recipe and chat requests send relevant cooking data to an external model. Avoid personal details. Independently check allergens, quantities, nutritional estimates and cooking instructions. Serving adjustments scale supported leading quantities. Nutrition values are estimates. Image search sends a short list of culinary words to public catalogues. Related and category photos are illustrative.
+Recipe and chat requests send relevant cooking data to an external model. Avoid personal details. Independently check allergens, quantities, nutritional estimates and cooking instructions. Serving adjustments scale supported leading quantities. Nutrition values are estimates. The generator checks any requested protein minimum and calorie maximum against the returned estimates. If the targets conflict, adjust them under Recipe preferences. For temporary errors, retry without re-entering your ingredients.
 
-A local benchmark reduced 20 simultaneous identical requests to one simulated provider call. Initial production JavaScript is 246.04 kB, down 55.5% from the 552.98 kB baseline. See the benchmark notes for regressions and scope.
+A local benchmark reduced 20 simultaneous identical requests to one simulated provider call. Initial production JavaScript is 246.52 kB, down 55.4% from the 552.98 kB baseline. See the benchmark notes for regressions and scope.
 
 ## Credits
 
 Built by [Ishan Singla](https://github.com/Ishanx22), B.Tech, Punjab Engineering College, Chandigarh, 2026. DM Sans, Fraunces and Lucide icons are bundled locally.
 
-Local photographs under the [Unsplash License](https://unsplash.com/license) include [ingredients](https://images.unsplash.com/photo-1498837167922-ddd27525d352), [grain bowl](https://images.unsplash.com/photo-1547592180-85f173990554), [salad](https://images.unsplash.com/photo-1512621776951-a57141f2eefd), [table](https://images.unsplash.com/photo-1511795409834-ef04bbd61622), [spices](https://images.unsplash.com/photo-1596040033229-a9821ebd058d), [toast](https://images.unsplash.com/photo-1525351484163-7529414344d8), [eggs](https://images.unsplash.com/photo-1510693206972-df098062cb71), [curry](https://images.unsplash.com/photo-1603894584373-5ac82b2ae398), [rice](https://images.unsplash.com/photo-1512058564366-18510be2db19), [soup](https://images.unsplash.com/photo-1547592166-23ac45744acd), [pizza](https://images.unsplash.com/photo-1513104890138-7c749659a591), [noodles](https://images.unsplash.com/photo-1569718212165-3a8278d5f624), [sweet](https://images.unsplash.com/photo-1551024506-0bccd828d307), [fish](https://images.unsplash.com/photo-1467003909585-2f8a72700288), [pasta](https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9), [sandwich](https://images.unsplash.com/photo-1528735602780-2552fd46c7af), [meat](https://images.unsplash.com/photo-1544025162-d76694265947), [hero](https://images.unsplash.com/photo-1476224203421-9ac39bcb3327). Retrieved images link to the source listing and use [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+Local photographs under the [Unsplash License](https://unsplash.com/license) include [ingredients](https://images.unsplash.com/photo-1498837167922-ddd27525d352), [grain bowl](https://images.unsplash.com/photo-1547592180-85f173990554), [salad](https://images.unsplash.com/photo-1512621776951-a57141f2eefd), [table](https://images.unsplash.com/photo-1511795409834-ef04bbd61622), [spices](https://images.unsplash.com/photo-1596040033229-a9821ebd058d), [eggs](https://images.unsplash.com/photo-1510693206972-df098062cb71), [hero](https://images.unsplash.com/photo-1476224203421-9ac39bcb3327).

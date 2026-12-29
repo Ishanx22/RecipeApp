@@ -12,7 +12,7 @@ There are two paths. For saved meals, the backend loads up to 100 recent recipes
 
 For a new meal, the server constructs a prompt and checks an account-specific Redis key. Concurrent identical calls share one promise. The provider has bounded retries and timeouts. A successful HTTP response still needs parsing, schema validation and constraint checks. I never treat model estimates as verified nutrition. If Redis fails the provider remains usable. If MongoDB fails readiness reports unavailable.
 
-I measured performance with synthetic recipes and an injected 40 ms provider. The median warm cache path took 0.907 ms compared with 43.471 ms for misses locally. That isolates cache behaviour from model variability. I also checked query plans, ran a real-browser flow and tested the non-root container. For multiple replicas I would revisit process-local coordination and introduce shared limits before increasing traffic.
+I measured performance with synthetic recipes and an injected 40 ms provider. The median warm cache path took 1.052 ms compared with 43.405 ms for misses locally. That isolates cache behaviour from model variability. I also checked query plans, ran a real-browser flow and tested the non-root container. For multiple replicas I would revisit process-local coordination and introduce shared limits before increasing traffic.
 
 ## Walkthrough
 
@@ -61,10 +61,10 @@ Start at frontend/src/App.jsx for session initialization, then Kitchen.jsx for g
 38. **How are links revoked?** Remove the random token from the owned document. Future public lookups fail, but previously copied text remains outside the application’s control.
 39. **How does the timer resume?** The browser stores an absolute deadline and a step index scoped to the account and recipe revision. Reopening derives remaining seconds from the current clock.
 
-40. **Why separate photos from generation?** A slow catalogue cannot delay cooking instructions. Local photos cover outages. Food terms let us reuse public images without caching private recipe text in that shared namespace.
+40. **Why can HTTP 200 still fail generation?** A successful response may contain malformed JSON or a recipe that misses the requested time, servings, diet or estimated nutrition. Validate before caching and give the user a specific adjustment when a correction fails.
 
 ## Resume bullets
 
 - Built a React 19 and Express 5 recipe assistant with owner-scoped MongoDB queries, JWT cookie sessions and explainable pantry recommendations.
 - Implemented Redis caching and in-process request coalescing, reducing 20 concurrent identical requests to one mocked provider call in a local benchmark.
-- Reduced initial production JavaScript by 55.5% and verified 28 backend tests, three Playwright tests and a non-root Docker smoke test.
+- Reduced initial production JavaScript by 55.4% and verified 28 backend tests, three Playwright tests and a non-root Docker smoke test.

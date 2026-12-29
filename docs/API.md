@@ -20,7 +20,6 @@ Send JSON to the same origin. Use the session cookie returned by registration or
 | PATCH /api/recipes/:id | Full recipe content or only favorite boolean |
 | DELETE /api/recipes/:id | 204 on success |
 | POST /api/recipes/recommendations | ingredients array and optional overrides. Returns up to four recommendations with recipe, match, reasons, points and substitutions |
-| POST /api/photos | title and ingredients. Returns photo with src, title, license and source or null. 36 requests per IP per minute |
 | GET /api/assistant | Current account’s last 24 question and answer pairs |
 | POST /api/assistant | question (1–600 characters), optional recipeId or draft, pantry (current ingredients), servings and preferences. Returns a turn with context, answer, optional revision and optional suggested action. 15 requests per account per 15 minutes |
 | DELETE /api/assistant | Clear the conversation and invalidate in-flight writes, 204 |
@@ -39,10 +38,12 @@ Use 1–20 ingredients. Modification actions are Higher protein, Vegetarian, Veg
 
 Recipe input requires title, ingredients and instructions. Both arrays contain 1–50 strings. Optional fields are minutes, servings, difficulty, diet, cuisine, calories and protein. See [schemas](../backend/src/schemas/recipe.js) for enums and ranges.
 
-Common statuses include 400 validation, 401 expired or absent session, 403 origin failure, 404 missing or inaccessible record, 409 duplicate, 413 size limit, 429 throttled, 502 provider or output failure, 503 missing configuration and 504 timeout.
+Common statuses include 400 validation, 401 expired or absent session, 403 origin failure, 404 missing or inaccessible record, 409 duplicate, 413 size limit, 422 constraint conflict or missed target, 429 throttled, 502 provider or output failure, 503 missing configuration and 504 timeout.
 
 
 [OpenAPI 3.1 request specification](openapi.json) is generated with `node backend/scripts/openapi.js`. Runtime refinements such as the bcrypt byte limit still apply.
+
+Generation errors can include a code. An immediate 422 with nutrition_conflict or ingredient_conflict needs a change to the request. After a generation attempt, diet, ingredients, time, servings, protein and calories identify the failed check. A missed target does not prove a recipe is impossible. A 502 with invalid_output means the response could not be verified. A 504 means the time limit expired.
 
 ## Preferences
 

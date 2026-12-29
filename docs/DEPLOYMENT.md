@@ -17,7 +17,6 @@ Use new, project-specific accounts or workspaces with **no payment method**. Sto
 
 Render allocates free compute hours per workspace. Two continuously awake services in a 31-day month would need 1,488 hours against 750. If SignalOps uses the same free workspace, exhausting the pool could interrupt both applications. Check current usage, build minutes and bandwidth before any launch. Leave SignalOps unchanged. Keep Recipe Genie local if separate eligible capacity is unavailable. No provider guarantees card-free account approval.
 
-Image lookup needs outbound HTTPS to Commons, Wikimedia thumbnails and Openverse. It requires no additional credentials. Allow for Redis transfer and response bandwidth when caching JPEGs. Missing network access leaves local photos available.
 
 ## Configuration
 

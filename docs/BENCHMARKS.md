@@ -4,13 +4,13 @@ Darwin arm64, Node 22.20.0, Docker Desktop with MongoDB 7 and Redis 7, local loo
 
 | Operation | Samples | Concurrency | Median ms | P95 ms |
 | --- | ---: | ---: | ---: | ---: |
-| Rank 100 recipes | 30 | 1 | 0.563 | 0.749 |
-| Rank 1,000 | 30 | 1 | 4.252 | 5.021 |
-| Rank 10,000 | 30 | 1 | 46.495 | 51.614 |
-| Redis miss, simulated 40 ms provider | 30 | 1 | 43.471 | 45.033 |
-| Redis hit | 30 | 1 | 0.907 | 1.223 |
-| Same cold key, one burst | 20 | 20 | 43.003 | 43.284 |
-| Supertest HTTP liveness | 100 | 5 | 2.197 | 7.240 |
+| Rank 100 recipes | 30 | 1 | 0.647 | 0.961 |
+| Rank 1,000 | 30 | 1 | 4.378 | 5.371 |
+| Rank 10,000 | 30 | 1 | 47.067 | 52.870 |
+| Redis miss, simulated 40 ms provider | 30 | 1 | 43.405 | 45.180 |
+| Redis hit | 30 | 1 | 1.052 | 1.535 |
+| Same cold key, one burst | 20 | 20 | 43.717 | 44.050 |
+| Supertest HTTP liveness | 100 | 5 | 2.263 | 7.356 |
 
 Nearest-rank percentiles use performance.now around each operation. Ranking uses six ingredient strings per recipe, three available items and one warm-up per size. It excludes database access. The API bounds candidate retrieval to 100. The cache test runs the generation service with real local Redis and an injected timer. Thirty distinct misses made 30 calls, warm repeats made zero and the concurrent burst made one. No inference latency or public throughput is implied. HTTP timings include Supertest overhead and exclude authentication and database work.
 
@@ -20,15 +20,16 @@ For 1,000 synthetic rows under one owner, the recent-first query returned 20, ex
 
 ## Frontend
 
-Run npm ci and npm run build inside frontend at checkpoint ecb5bfc and the current branch in separate checkouts. Vite 7.3.8 reported 552.98 kB initial minified JS (185.59 gzip) before and 246.04 kB (79.96 gzip) after, a 55.5% reduction before compression. Vite also emitted the lazy Kitchen chunk at 31.42 kB (10.96 gzip) and a shared Photo chunk at 2.17 kB (1.29 gzip). Images, fonts and CSS are excluded. Compared with e71c2b1, initial JS decreased by 2.09 kB. Kitchen alone grew from 31.35 kB to 31.42 kB. The authenticated route also loads Photo.
+Run npm ci and npm run build inside frontend at checkpoint ecb5bfc and the current branch in separate checkouts. Vite 7.3.8 reported 552.98 kB initial minified JS (185.59 gzip) before and 246.52 kB (80.12 gzip) after, a 55.4% reduction before compression. The initial chunk grew by 0.48 kB compared with 2c1e5d4. The lazy Kitchen chunk is 31.74 kB (11.03 gzip) plus a 0.35 kB shared printer chunk. Images, fonts and CSS are excluded.
 
-The prior run at e71c2b1 measured 0.566 ms for median cache hits and 0.586 ms for ranking 100 recipes. Warm hits were slower in this run at 0.907 ms. These small samples cannot establish a cause. The earlier merged release ranked 100 recipes in 0.294 ms before the expanded preference checks.
+The previous local run at 2c1e5d4 recorded 0.907 ms for the median cache hit and 0.563 ms for ranking 100 recipes. Both medians were slower this time. The generation fixture now includes bread in each request to satisfy the ingredient check. These small samples cannot isolate the effect of any individual change.
 
-Two separate live free-router requests succeeded during development. The server recorded 7.864 seconds for generation and 3.877 seconds for a contextual follow-up. Each used one provider attempt. These are individual observations with synthetic inputs, excluded from the tables.
+## Free-model checks
+
+A synthetic request for 30 g protein per serving reproduced a provider HTTP 200 followed by an application 502 before the fix. The old response did not identify which constraint failed. During development, the new diagnostics identified time, ingredient overlap and protein misses on separate attempts. One pasta run exhausted its correction, and malformed titles also prompted a stricter title check.
+
+The final default-preference pasta request succeeded in 4.997 seconds of provider time. A chicken skillet returned an estimated 35 g in 7.420 seconds. A vegetarian lentil and paneer curry returned an estimated 30 g after a protein miss and one retry. All three saved and reopened. A contextual follow-up on the saved skillet succeeded. Each observation used synthetic data and free routing. These are individual checks during development and provide no estimate of success rate or nutritional accuracy.
 
 ## Offline checks
 
 Run `node backend/scripts/evaluate.js`. Of six hand-written cases, five were schema-valid, four valid cases had an exact normalized pantry match and one passed all checks. Negative examples include milk labelled vegan, excluded peanuts, wrong diet, unrelated ingredients and an empty object. This measures guard behaviour on constructed examples. It cannot estimate live model quality.
-
-
-The first two manual free-router responses returned HTTP 200 but failed application validation. After changing output constraints and requesting reasoning off, a synthetic chicken recipe and a standalone cooking question both returned valid JSON on their first attempt. The latter used a simplified answer schema. End-to-end chat tests use mocks. Four calls cannot establish a success rate.
