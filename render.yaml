@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: recipe-genie
+    runtime: docker
+    plan: free
+    branch: feature/recipe-genie-v2
+    autoDeployTrigger: "off"
+    dockerfilePath: ./Dockerfile.backend
+    healthCheckPath: /health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_ORIGIN
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: MONGO_URI
+        sync: false
+      - key: AI_MODEL
+        value: openrouter/free
+      - key: TRUST_PROXY_HOPS
+        value: "1"

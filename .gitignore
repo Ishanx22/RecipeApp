@@ -1,3 +1,21 @@
 backend/.env
 backend/node_modules
 frontend/.env
+# Local environment and generated files
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+.DS_Store
+
+# Private local configuration and signing material
+.envrc
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets/

@@ -1,0 +1,57 @@
+name: Recipe Genie CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Start MongoDB and Redis
+        run: docker compose -p recipegenie-ci up -d --wait
+
+      - name: Install backend dependencies
+        run: npm --prefix backend ci
+
+      - name: Run backend tests
+        run: npm --prefix backend test
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+
+      - run: npm --prefix backend audit --audit-level=high
+      - run: npm --prefix frontend audit --audit-level=high
+      - run: npm --prefix frontend run lint
+      - run: cd frontend && npx playwright install --with-deps chromium --only-shell && npm test
+      - name: Build frontend
+        run: npm --prefix frontend run build
+
+      - name: Build production backend image
+        run: docker build -f Dockerfile.backend -t recipegenie-backend:ci .
+
+      - run: sh scripts/smoke.sh recipegenie-ci recipegenie-backend:ci
+
+      - name: Infrastructure diagnostics
+        if: failure()
+        run: docker compose -p recipegenie-ci logs
+
+      - name: Cleanup
+        if: always()
+        run: docker compose -p recipegenie-ci down -v
