@@ -34,8 +34,7 @@ test("registration, login and protected access", async () => {
   assert.equal(registration.body.user.username, username);
   assert.equal(registration.body.user.passwordHash, undefined);
 
-  const stored = await User.findOne({ username })
-    .select("+passwordHash");
+  const stored = await User.findOne({ username }).select("+passwordHash");
 
   assert.ok(stored);
   assert.notEqual(stored.passwordHash, password);
@@ -50,13 +49,12 @@ test("registration, login and protected access", async () => {
   await agent.post("/api/auth/logout").expect(200);
   await agent.get("/api/auth/me").expect(401);
 
-  await agent.post("/api/auth/login")
+  await agent
+    .post("/api/auth/login")
     .send({ username, password: "wrong-password" })
     .expect(401);
 
-  await agent.post("/api/auth/login")
-    .send({ username, password })
-    .expect(200);
+  await agent.post("/api/auth/login").send({ username, password }).expect(200);
 
   await agent.get("/api/auth/me").expect(200);
 });

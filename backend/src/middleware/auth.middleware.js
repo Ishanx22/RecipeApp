@@ -8,24 +8,20 @@ export const cookieOptions = {
   httpOnly: true,
   secure: env.NODE_ENV === "production",
   sameSite: "strict",
-  path: "/"
+  path: "/",
 };
 
 export function issueSession(res, userId) {
-  const token = jwt.sign(
-    { sub: String(userId) },
-    env.JWT_SECRET,
-    {
-      algorithm: "HS256",
-      issuer: TOKEN_ISSUER,
-      audience: TOKEN_AUDIENCE,
-      expiresIn: "1h"
-    }
-  );
+  const token = jwt.sign({ sub: String(userId) }, env.JWT_SECRET, {
+    algorithm: "HS256",
+    issuer: TOKEN_ISSUER,
+    audience: TOKEN_AUDIENCE,
+    expiresIn: "1h",
+  });
 
   res.cookie("rg_session", token, {
     ...cookieOptions,
-    maxAge: 3600000
+    maxAge: 3600000,
   });
 }
 
@@ -35,14 +31,14 @@ export function authenticate(req, res, next) {
 
     if (!token) {
       return res.status(401).json({
-        error: "Authentication required"
+        error: "Authentication required",
       });
     }
 
     const payload = jwt.verify(token, env.JWT_SECRET, {
       algorithms: ["HS256"],
       issuer: TOKEN_ISSUER,
-      audience: TOKEN_AUDIENCE
+      audience: TOKEN_AUDIENCE,
     });
 
     if (
@@ -56,7 +52,7 @@ export function authenticate(req, res, next) {
     next();
   } catch {
     return res.status(401).json({
-      error: "Invalid or expired session"
+      error: "Invalid or expired session",
     });
   }
 }

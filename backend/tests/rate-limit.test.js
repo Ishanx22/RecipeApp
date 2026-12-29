@@ -23,18 +23,18 @@ test("generation requests are limited after 20 attempts", async () => {
 
   const agent = request.agent(app);
 
-  await agent.post("/api/auth/register")
+  await agent
+    .post("/api/auth/register")
     .send({ username, password: "test-password-123" })
     .expect(201);
 
   // Invalid inputs consume the limit without calling OpenRouter.
   for (let i = 0; i < 20; i++) {
-    await agent.post("/api/generate")
-      .send({ ingredients: [] })
-      .expect(400);
+    await agent.post("/api/generate").send({ ingredients: [] }).expect(400);
   }
 
-  const limited = await agent.post("/api/generate")
+  const limited = await agent
+    .post("/api/generate")
     .send({ ingredients: [] })
     .expect(429);
 

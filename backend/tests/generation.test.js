@@ -23,10 +23,10 @@ after(async () => {
 
   if (mongoose.connection.readyState === 1) {
     const users = await User.find({
-      username: { $in: [username, secondUsername] }
+      username: { $in: [username, secondUsername] },
     }).select("_id");
 
-    await Recipe.deleteMany({ owner: { $in: users.map(user => user._id) } });
+    await Recipe.deleteMany({ owner: { $in: users.map((user) => user._id) } });
     await User.deleteMany({ username: { $in: [username, secondUsername] } });
   }
 
@@ -44,19 +44,18 @@ test("generation validates input and handles malformed AI output", async () => {
     .send({ ingredients: ["eggs"] })
     .expect(401);
 
-  await agent.post("/api/auth/register")
+  await agent
+    .post("/api/auth/register")
     .send({ username, password: "test-password-123" })
     .expect(201);
 
-  await agent.post("/api/generate")
-    .send({ ingredients: [] })
-    .expect(400);
+  await agent.post("/api/generate").send({ ingredients: [] }).expect(400);
 
   globalThis.fetch = async () => ({
     ok: true,
     json: async () => ({
-      choices: [{ message: { content: "not valid JSON" } }]
-    })
+      choices: [{ message: { content: "not valid JSON" } }],
+    }),
   });
 
   const response = await agent
@@ -68,10 +67,11 @@ test("generation validates input and handles malformed AI output", async () => {
 
   globalThis.fetch = async () => ({
     ok: false,
-    status: 503
+    status: 503,
   });
 
-  const providerFailure = await agent.post("/api/generate")
+  const providerFailure = await agent
+    .post("/api/generate")
     .send({ ingredients: ["provider-error-test"] })
     .expect(502);
 
@@ -80,13 +80,16 @@ test("generation validates input and handles malformed AI output", async () => {
   globalThis.fetch = async () => ({
     ok: true,
     json: async () => ({
-      choices: [{
-        message: { content: JSON.stringify({ title: "Incomplete recipe" }) }
-      }]
-    })
+      choices: [
+        {
+          message: { content: JSON.stringify({ title: "Incomplete recipe" }) },
+        },
+      ],
+    }),
   });
 
-  const invalidShape = await agent.post("/api/generate")
+  const invalidShape = await agent
+    .post("/api/generate")
     .send({ ingredients: ["invalid-shape-test"] })
     .expect(502);
 
@@ -98,39 +101,45 @@ test("generation validates input and handles malformed AI output", async () => {
     return {
       ok: true,
       json: async () => ({
-        choices: [{
-          message: {
-            content: JSON.stringify({
-              title: "Test recipe",
-              ingredients: ["eggs"],
-              instructions: ["Cook the eggs."]
-            })
-          }
-        }]
-      })
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                title: "Test recipe",
+                ingredients: ["eggs"],
+                instructions: ["Cook the eggs."],
+              }),
+            },
+          },
+        ],
+      }),
     };
   };
 
   const ingredients = [`cache-test-${randomBytes(5).toString("hex")}`];
 
-  const first = await agent.post("/api/generate")
+  const first = await agent
+    .post("/api/generate")
     .send({ ingredients })
     .expect(200);
 
-  const second = await agent.post("/api/generate")
+  const second = await agent
+    .post("/api/generate")
     .send({ ingredients })
     .expect(200);
 
-  const saved = await agent.post("/api/recipes")
+  const saved = await agent
+    .post("/api/recipes")
     .send(first.body.recipe)
     .expect(201);
 
   const savedRecipes = await agent.get("/api/recipes").expect(200);
   assert.ok(
-    savedRecipes.body.recipes.some(recipe =>
-      recipe._id === saved.body.recipe._id &&
-      recipe.title === first.body.recipe.title
-    )
+    savedRecipes.body.recipes.some(
+      (recipe) =>
+        recipe._id === saved.body.recipe._id &&
+        recipe.title === first.body.recipe.title,
+    ),
   );
 
   assert.equal(first.body.cached, false);
@@ -139,11 +148,13 @@ test("generation validates input and handles malformed AI output", async () => {
   assert.deepEqual(second.body.recipe, first.body.recipe);
 
   const secondAgent = request.agent(app);
-  await secondAgent.post("/api/auth/register")
+  await secondAgent
+    .post("/api/auth/register")
     .send({ username: secondUsername, password: "test-password-123" })
     .expect(201);
 
-  const otherUserResult = await secondAgent.post("/api/generate")
+  const otherUserResult = await secondAgent
+    .post("/api/generate")
     .send({ ingredients })
     .expect(200);
 
@@ -161,7 +172,8 @@ test("generation validates input and handles malformed AI output", async () => {
       throw new Error("Simulated Redis write failure");
     };
 
-    const fallback = await agent.post("/api/generate")
+    const fallback = await agent
+      .post("/api/generate")
       .send({ ingredients: ["fallback-test"] })
       .expect(200);
 

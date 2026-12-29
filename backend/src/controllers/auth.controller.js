@@ -1,17 +1,15 @@
 import bcrypt from "bcrypt";
 import { User } from "../models/user.model.js";
 import { registerSchema, loginSchema } from "../schemas/auth.schema.js";
-import {
-  issueSession,
-  cookieOptions
-} from "../middleware/auth.middleware.js";
+import { issueSession, cookieOptions } from "../middleware/auth.middleware.js";
 
 const dummyHash = await bcrypt.hash("dummy-authentication-password", 12);
 
 function publicUser(user) {
   return {
     id: String(user._id),
-    username: user.username
+    settings: user.settings ?? {},
+    username: user.username,
   };
 }
 
@@ -26,7 +24,7 @@ export async function register(req, res) {
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);
     const user = await User.create({
       username: parsed.data.username,
-      passwordHash
+      passwordHash,
     });
 
     issueSession(res, user._id);
@@ -47,12 +45,12 @@ export async function login(req, res) {
   }
 
   const user = await User.findOne({
-    username: parsed.data.username
+    username: parsed.data.username,
   }).select("+passwordHash");
 
   const valid = await bcrypt.compare(
     parsed.data.password,
-    user?.passwordHash ?? dummyHash
+    user?.passwordHash ?? dummyHash,
   );
 
   if (!user || !valid) {

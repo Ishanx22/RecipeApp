@@ -31,7 +31,10 @@ test("recipes require login and are isolated by owner", async () => {
 
   await request(app).get("/api/recipes").expect(401);
 
-  for (const [agent, username] of [[first, usernames[0]], [second, usernames[1]]]) {
+  for (const [agent, username] of [
+    [first, usernames[0]],
+    [second, usernames[1]],
+  ]) {
     const response = await agent
       .post("/api/auth/register")
       .send({ username, password })
@@ -42,11 +45,12 @@ test("recipes require login and are isolated by owner", async () => {
 
   await first.post("/api/recipes").send({ title: "Incomplete" }).expect(400);
 
-  await first.post("/api/recipes")
+  await first
+    .post("/api/recipes")
     .send({
       title: "Test omelette",
       ingredients: ["eggs", "cheese"],
-      instructions: ["Mix and cook."]
+      instructions: ["Mix and cook."],
     })
     .expect(201);
 
@@ -62,7 +66,8 @@ test("recipes require login and are isolated by owner", async () => {
     .send({ ingredients: ["eggs"] })
     .expect(401);
 
-  await first.post("/api/recipes/recommendations")
+  await first
+    .post("/api/recipes/recommendations")
     .send({ ingredients: [] })
     .expect(400);
 
@@ -74,7 +79,7 @@ test("recipes require login and are isolated by owner", async () => {
   assert.equal(firstRecommendations.body.recommendations.length, 1);
   assert.equal(
     firstRecommendations.body.recommendations[0].recipe.title,
-    "Test omelette"
+    "Test omelette",
   );
   assert.equal(firstRecommendations.body.recommendations[0].match.score, 1);
 
@@ -86,11 +91,12 @@ test("recipes require login and are isolated by owner", async () => {
   assert.deepEqual(secondRecommendations.body.recommendations, []);
 
   for (const title of ["Test salad", "Test toast"]) {
-    await first.post("/api/recipes")
+    await first
+      .post("/api/recipes")
       .send({
         title,
         ingredients: ["bread"],
-        instructions: ["Prepare and serve."]
+        instructions: ["Prepare and serve."],
       })
       .expect(201);
   }
@@ -110,6 +116,41 @@ test("recipes require login and are isolated by owner", async () => {
 
   const recipeId = pageOne.body.recipes[0]._id;
 
+  await second.get("/api/recipes/" + recipeId).expect(404);
+  await second
+    .patch("/api/recipes/" + recipeId)
+    .send({ favorite: true })
+    .expect(404);
+  await second
+    .post("/api/generate/" + recipeId)
+    .send({ action: "Vegan" })
+    .expect(404);
+  const edited = {
+    title: "Fresh toast",
+    ingredients: ["bread"],
+    instructions: ["Toast it"],
+  };
+  await first
+    .patch("/api/recipes/" + recipeId)
+    .send(edited)
+    .expect(200);
+  await first.post("/api/recipes").send(edited).expect(409);
+  await first
+    .patch("/api/recipes/" + recipeId)
+    .send({ favorite: true })
+    .expect(200);
+  assert.equal(
+    (await first.get("/api/recipes?q=fre&favorite=true")).body.total,
+    1,
+  );
+  await first
+    .patch("/api/auth/me")
+    .send({ pantry: ["bread"] })
+    .expect(200);
+  assert.deepEqual(
+    (await first.get("/api/auth/me")).body.user.settings.pantry,
+    ["bread"],
+  );
   await request(app).delete(`/api/recipes/${recipeId}`).expect(401);
   await first.delete("/api/recipes/not-an-id").expect(400);
 

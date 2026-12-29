@@ -5,7 +5,7 @@ import { matchIngredients } from "../src/services/recommendation.service.js";
 test("matches ingredients without case or surrounding whitespace differences", () => {
   const result = matchIngredients(
     [" Eggs ", "CHEESE"],
-    ["eggs", "cheese", "tomato"]
+    ["eggs", "cheese", "tomato"],
   );
 
   assert.deepEqual(result.matched, ["eggs", "cheese"]);
@@ -25,12 +25,14 @@ test("returns zero when nothing matches", () => {
 });
 
 test("ranks matching recipes by score and limits results", async () => {
-  const { rankRecipes } = await import("../src/services/recommendation.service.js");
+  const { rankRecipes } = await import(
+    "../src/services/recommendation.service.js"
+  );
 
   const recipes = [
     { title: "Omelette", ingredients: ["eggs", "cheese"] },
     { title: "Salad", ingredients: ["tomato", "cucumber"] },
-    { title: "Toast", ingredients: ["bread"] }
+    { title: "Toast", ingredients: ["bread"] },
   ];
 
   const results = rankRecipes(["eggs", "cheese", "tomato"], recipes, 2);
@@ -43,11 +45,13 @@ test("ranks matching recipes by score and limits results", async () => {
 });
 
 test("excludes recipes with no matching ingredients", async () => {
-  const { rankRecipes } = await import("../src/services/recommendation.service.js");
+  const { rankRecipes } = await import(
+    "../src/services/recommendation.service.js"
+  );
 
   const results = rankRecipes(
     ["rice"],
-    [{ title: "Omelette", ingredients: ["eggs"] }]
+    [{ title: "Omelette", ingredients: ["eggs"] }],
   );
 
   assert.deepEqual(results, []);
@@ -56,7 +60,7 @@ test("excludes recipes with no matching ingredients", async () => {
 test("matches supported singular and plural aliases", () => {
   const result = matchIngredients(
     ["egg", "tomatoes"],
-    ["eggs", "tomato", "cheese"]
+    ["eggs", "tomato", "cheese"],
   );
 
   assert.equal(result.score, 2 / 3);
@@ -66,7 +70,7 @@ test("matches supported singular and plural aliases", () => {
 test("matches common quantities and descriptions", () => {
   const result = matchIngredients(
     ["egg", "tomato"],
-    ["2 large eggs", "1 medium tomato", "1 cup cheese"]
+    ["2 large eggs", "1 medium tomato", "1 cup cheese"],
   );
 
   assert.equal(result.score, 2 / 3);

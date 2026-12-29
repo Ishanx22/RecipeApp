@@ -1,55 +1,118 @@
-const aliases = new Map([
-  ["egg", "eggs"],
-  ["tomatoes", "tomato"],
-  ["potatoes", "potato"],
-  ["onions", "onion"]
-]);
-
-function normalize(ingredient) {
-  let cleaned = ingredient.trim().toLowerCase().replace(/\s+/g, " ");
-
-  // Remove a leading quantity such as "2", "1/2" or "1.5".
-  cleaned = cleaned.replace(/^\d+(?:[./]\d+)?\s+/, "");
-
-  // Remove a small, explicit set of leading units and descriptors.
-  cleaned = cleaned.replace(
-    /^(?:(?:cups?|tbsp|tablespoons?|tsp|teaspoons?|grams?|g|kg|ml|pieces?|large|medium|small)\s+)+/,
-    ""
-  );
-
-  return aliases.get(cleaned) ?? cleaned;
+const aliases = new Map(
+  Object.entries({
+    egg: "eggs",
+    tomatoes: "tomato",
+    onions: "onion",
+    potatoes: "potato",
+    aubergine: "eggplant",
+    brinjal: "eggplant",
+    capsicum: "bell pepper",
+    chickpeas: "chickpea",
+    garbanzo: "chickpea",
+    yoghurt: "yogurt",
+    cilantro: "coriander",
+  }),
+);
+export function normalize(value) {
+  const name = value
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/^(?:\d+\s+)?(?:\d+(?:[./]\d+)?[½¼¾]?|[½¼¾])\s*/, "")
+    .replace(
+      /^(?:(?:cups?|tbsp|tablespoons?|tsp|teaspoons?|grams?|g|kg|ml|litres?|oz|lbs?|pieces?|cloves?|of|large|medium|small|fresh|diced|chopped|minced)\.?\s+)+/,
+      "",
+    )
+    .split(",")[0]
+    .trim();
+  return aliases.get(name) ?? name;
 }
-
-export function matchIngredients(available, required) {
-  const availableSet = new Set(available.map(normalize));
-
-  // Deduplicate requirements after normalization.
-  const requiredSet = new Set(required.map(normalize));
-  const matched = [];
-  const missing = [];
-
-  for (const ingredient of requiredSet) {
-    if (availableSet.has(ingredient)) {
-      matched.push(ingredient);
-    } else {
-      missing.push(ingredient);
+const unique = (items) => new Set(items.map(normalize).filter(Boolean));
+function compare(have, required) {
+  const need = unique(required),
+    matched = [],
+    missing = [];
+  for (const name of need) (have.has(name) ? matched : missing).push(name);
+  return {
+    matched,
+    missing,
+    score: need.size ? matched.length / need.size : 0,
+  };
+}
+export const matchIngredients = (available, required) =>
+  compare(unique(available), required);
+const swaps = new Map(
+  Object.entries({
+    butter: "Olive oil adds richness for sautéing.",
+    milk: "Unsweetened oat milk adds body to sauces.",
+    cream: "Coconut milk adds richness with a sweeter finish.",
+    lemon: "A splash of vinegar provides acidity.",
+    yogurt: "Unsweetened soy yogurt adds tang and creaminess.",
+    eggs: "For binding in baking, try ground flax soaked in water.",
+    paneer: "Firm tofu holds its shape in curries.",
+    chicken: "Chickpeas add protein and texture in stews.",
+    rice: "Quinoa makes a fluffy grain base.",
+    cheese: "Nutritional yeast adds a savoury finish without melting.",
+    onion: "Leeks add a gentler aromatic base.",
+    tomato: "Canned tomatoes add acidity to cooked sauces.",
+  }),
+);
+export function rankRecipes(available, recipes, limit = 5, prefs = {}) {
+  const have = unique(available),
+    excluded = unique(prefs.exclude ?? []);
+  const candidates = [];
+  for (const recipe of recipes) {
+    const match = compare(have, recipe.ingredients);
+    if (
+      !match.matched.length ||
+      match.missing.concat(match.matched).some((x) => excluded.has(x))
+    )
+      continue;
+    if (
+      prefs.diet &&
+      prefs.diet !== "Any" &&
+      recipe.diet !== prefs.diet &&
+      !(prefs.diet === "Vegetarian" && recipe.diet === "Vegan")
+    )
+      continue;
+    const reasons = [
+      match.matched.length + " on hand",
+      match.missing.length + " missing",
+    ];
+    let points = 100 * match.score - Math.min(10, match.missing.length);
+    if (recipe.favorite) {
+      points += 4;
+      reasons.push("Favourite");
     }
-  }
-
-  const score = requiredSet.size === 0
-    ? 0
-    : matched.length / requiredSet.size;
-
-  return { matched, missing, score };
-}
-
-export function rankRecipes(available, recipes, limit = 5) {
-  return recipes
-    .map(recipe => ({
+    if (
+      prefs.cuisine &&
+      prefs.cuisine !== "Any" &&
+      recipe.cuisine === prefs.cuisine
+    ) {
+      points += 5;
+      reasons.push(recipe.cuisine);
+    }
+    if (recipe.minutes <= prefs.minutes) {
+      points += 6;
+      reasons.push("Within time budget");
+    }
+    const swapsForMissing = match.missing
+      .filter((x) => swaps.has(x))
+      .map((x) => x + " → " + swaps.get(x));
+    candidates.push({
       recipe,
-      match: matchIngredients(available, recipe.ingredients)
-    }))
-    .filter(result => result.match.matched.length > 0)
-    .sort((a, b) => b.match.score - a.match.score)
+      match,
+      reasons,
+      points,
+      substitutions: swapsForMissing,
+    });
+  }
+  return candidates
+    .sort(
+      (a, b) =>
+        b.points - a.points ||
+        a.recipe.title.localeCompare(b.recipe.title, "en") ||
+        String(a.recipe._id).localeCompare(String(b.recipe._id)),
+    )
     .slice(0, limit);
 }

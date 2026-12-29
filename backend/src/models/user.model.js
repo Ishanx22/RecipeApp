@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
   {
+    settings: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
     username: {
       type: String,
       required: true,
@@ -9,19 +10,19 @@ const userSchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
       minlength: 3,
-      maxlength: 32
+      maxlength: 32,
     },
 
     passwordHash: {
       type: String,
       required: true,
-      select: false
-    }
+      select: false,
+    },
   },
   {
     timestamps: true,
-    versionKey: false
-  }
+    versionKey: false,
+  },
 );
 
 export const User = mongoose.model("User", userSchema);

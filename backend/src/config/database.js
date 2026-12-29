@@ -4,7 +4,7 @@ import { env } from "./env.js";
 export async function connectDatabase() {
   await mongoose.connect(env.MONGO_URI, {
     maxPoolSize: 20,
-    serverSelectionTimeoutMS: 5000
+    serverSelectionTimeoutMS: 5000,
   });
 
   console.log("MongoDB connected");
