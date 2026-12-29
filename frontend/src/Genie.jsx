@@ -1,28 +1,74 @@
-import { useEffect, useState, useRef } from "react";
-import { Sparkles, X, Copy, Send, Trash2 } from "lucide-react";
-import { api, split } from "./api";
-export default function Genie({ item, shopping, draft }) {
-  const dialog = useRef(),
-    scroll = useRef(),
-    controller = useRef();
-  const [reading, read] = useState(false),
-    [visible, show] = useState(false),
-    [turns, set] = useState([]),
+import { useState, useRef, useEffect } from "react";
+import { Copy, Send, Trash2, X } from "lucide-react";
+import { api } from "./api";
+async function revision(item) {
+  if (!item) return;
+  if (!crypto.subtle) return null;
+  const data = JSON.stringify([
+    item.title.toLowerCase(),
+    item.ingredients,
+    item.instructions,
+  ]).toLowerCase();
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(data),
+  );
+  return Array.from(new Uint8Array(digest), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
+function questions(item) {
+  if (!item)
+    return [
+      "What can I cook with these ingredients?",
+      "Suggest meals from my saved recipes",
+      "How can I use up leftovers?",
+    ];
+  const ingredient =
+    item.ingredients.find((x) => !/(salt|water|pepper)/i.test(x)) ||
+    item.ingredients[0];
+  const method = item.instructions.join(" ");
+  return [
+    "What can I use instead of " + ingredient.slice(0, 50) + "?",
+    "Can I increase the protein?",
+    /oven|bake/i.test(method)
+      ? "Can I make this without an oven?"
+      : /chilli|chili|pepper/i.test(method)
+        ? "How can I make this less spicy?"
+        : "Explain step " + Math.min(2, item.instructions.length) + ".",
+  ];
+}
+export default function Genie({
+  item,
+  ingredients,
+  servings,
+  preferences,
+  variation,
+  close,
+  busy,
+}) {
+  const [history, set] = useState([]),
+    [reading, read] = useState(true),
     [text, type] = useState(""),
-    [busy, wait] = useState(false),
-    [error, fail] = useState(""),
-    [clear, confirm] = useState(false),
     [pending, ask] = useState(""),
-    [feedback, say] = useState("");
+    [error, fail] = useState(""),
+    [confirm, clear] = useState(false),
+    [proposal, propose] = useState(""),
+    [copied, say] = useState("");
+  const box = useRef(),
+    request = useRef(),
+    field = useRef();
+  const context = item?.title || "General cooking";
+  const turns = history.filter(
+    (t) => (t.context || "General cooking") === context,
+  );
+  const locked = !!pending || reading || busy;
   useEffect(() => {
-    if (!visible) return;
-    const d = dialog.current;
-    d.showModal();
-    read(true);
-    say("");
     const c = new AbortController();
-    api("assistant", "GET", undefined, c.signal)
-      .then((r) => set(r.turns))
+    Promise.all([api("assistant", "GET", undefined, c.signal), revision(item)])
+      .then(([r, key]) => {
+        if (!c.signal.aborted) set(r.turns.filter((t) => t.revision === key));
+      })
       .catch((e) => {
         if (!c.signal.aborted) fail(e.message);
       })
@@ -31,213 +77,200 @@ export default function Genie({ item, shopping, draft }) {
       });
     return () => {
       c.abort();
-      controller.current?.abort();
-      d.close();
+      request.current?.abort();
     };
-  }, [visible]);
+  }, [item]);
   useEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [turns, pending, error]);
-  async function send(question) {
-    if (!question.trim() || busy || reading) return;
-    fail("");
-    say("");
-    ask(question);
-    type("");
-    wait(true);
+    box.current.scrollTop = box.current.scrollHeight;
+  }, [history, pending, error]);
+  async function send(q) {
+    if (!q.trim() || locked) return;
     const c = new AbortController();
-    controller.current = c;
+    request.current = c;
+    ask(q);
+    fail("");
+    type("");
+    say("");
+    propose("");
     try {
       const body = {
-        question,
-        ...(draft ? { pantry: split(draft) } : {}),
+        question: q,
+        preferences,
+        servings,
+        pantry: ingredients?.slice(0, 20),
         ...(item ? (item._id ? { recipeId: item._id } : { draft: item }) : {}),
       };
-      const result = await api("assistant", "POST", body, c.signal);
-      set((rows) => [...rows, result.turn].slice(-24));
-      ask("");
+      const { turn } = await api("assistant", "POST", body, c.signal);
+      set((prev) => [...prev, turn].slice(-24));
+      if (turn.suggestion) propose(turn.suggestion);
     } catch (e) {
-      fail(e.name === "AbortError" ? "Stopped." : e.message);
-      type(question);
-      ask("");
+      type(q);
+      fail(e.name === "AbortError" ? "Question cancelled." : e.message);
     } finally {
-      wait(false);
+      ask("");
     }
   }
   async function erase() {
     try {
       await api("assistant", "DELETE");
       set([]);
-      confirm(false);
+      clear(false);
       fail("");
       say("");
-      type("");
+      propose("");
     } catch (e) {
       fail(e.message);
     }
   }
   return (
-    <>
-      <button
-        aria-label="Ask Genie"
-        className={item ? "soft" : "launcher"}
-        onClick={() => show(true)}
-      >
-        <Sparkles />
-        Ask Genie
-      </button>
-      {visible && (
-        <dialog
-          className="chat"
-          aria-label="Genie cooking assistant"
-          ref={dialog}
-          onCancel={() => show(false)}
+    <section className="genie" id="genie" aria-label="Ask Genie">
+      <div className="chat-head">
+        <img src="/genie.svg" alt="" />
+        <h2>Ask Genie</h2>
+        <button
+          disabled={locked}
+          className="plain"
+          aria-label="Clear conversation"
+          onClick={() => clear(true)}
         >
+          <Trash2 />
+        </button>
+        {close && (
+          <button className="plain" aria-label="Close Genie" onClick={close}>
+            <X />
+          </button>
+        )}
+      </div>
+      <div className="context">
+        {item ? "Cooking · " + context : "Cooking questions"}
+      </div>
+      {confirm ? (
+        <div className="erase">
+          Clear all Genie conversations?
           <div className="row">
-            <strong>
-              <Sparkles /> Genie
-            </strong>
-            <button
-              disabled={busy || reading}
-              className="link"
-              aria-label="Clear conversation"
-              onClick={() => confirm(true)}
-            >
-              <Trash2 />
-            </button>
-            <button
-              className="link"
-              aria-label="Close Genie"
-              onClick={() => show(false)}
-            >
-              <X />
+            <button onClick={erase}>Clear all</button>
+            <button className="plain" onClick={() => clear(false)}>
+              Keep
             </button>
           </div>
-          {clear && (
-            <div>
-              Delete this conversation?{" "}
-              <button onClick={erase}>Delete chat</button>{" "}
-              <button className="soft" onClick={() => confirm(false)}>
-                Keep
+        </div>
+      ) : null}
+      <div className="messages" aria-live="polite" ref={box}>
+        {reading ? (
+          <p>Opening your conversation…</p>
+        ) : (
+          !turns.length && (
+            <p>
+              {item
+                ? "Need help with this recipe? Ask about a swap, a technique or a change."
+                : "Tell me what you have or where you’re stuck. I can help with ingredients, timings and substitutions."}
+            </p>
+          )
+        )}
+        {turns.map((t, i) => (
+          <div key={i} className="turn">
+            <div>{t.question}</div>
+            <p>{t.answer}</p>
+            <button
+              className="plain"
+              aria-label="Copy response"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(t.answer);
+                  say("Copied");
+                } catch {
+                  say("Select the answer to copy it.");
+                }
+              }}
+            >
+              <Copy />
+            </button>
+          </div>
+        ))}
+        {pending && (
+          <div className="turn">
+            <div>{pending}</div>
+            <p className="working">Genie is working on your question…</p>
+            <button className="plain" onClick={() => request.current?.abort()}>
+              Stop
+            </button>
+          </div>
+        )}
+        {error && (
+          <div role="alert">
+            {error}{" "}
+            {text && (
+              <button className="plain" onClick={() => send(text)}>
+                Retry
               </button>
-            </div>
+            )}
+          </div>
+        )}
+      </div>
+      {copied && <span role="status">{copied}</span>}
+      <div className="prompts">
+        {questions(item).map((q) => (
+          <button key={q} disabled={locked} onClick={() => send(q)}>
+            {q}
+          </button>
+        ))}
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(text);
+        }}
+      >
+        <input
+          aria-label="Ask a cooking question"
+          ref={field}
+          value={text}
+          maxLength={600}
+          onChange={(e) => type(e.target.value)}
+          placeholder="Ask a cooking question…"
+          disabled={locked}
+        />
+        <button aria-label="Send" disabled={locked || !text.trim()}>
+          <Send />
+        </button>
+      </form>
+      {item && (
+        <div className="adapt">
+          <label>
+            Adapt this recipe
+            <select
+              value={proposal}
+              onChange={(e) => propose(e.target.value)}
+              disabled={locked}
+            >
+              <option value="">Choose a change…</option>
+              {[
+                "Higher protein",
+                "Vegetarian",
+                "Vegan",
+                "Quicker",
+                "Budget friendly",
+                "Resize",
+              ].map((x) => (
+                <option value={x} key={x}>
+                  {x === "Resize" ? "Adjust to " + servings + " servings" : x}
+                </option>
+              ))}
+            </select>
+          </label>
+          {proposal && (
+            <>
+              <p>Make a new version? Your original will stay unchanged.</p>
+              <button disabled={locked} onClick={() => variation(proposal)}>
+                Confirm change
+              </button>{" "}
+              <button className="plain" onClick={() => propose("")}>
+                Cancel
+              </button>
+            </>
           )}
-          <small>{item?.title || "Your kitchen"} · AI cooking coach</small>
-          <div className="messages" ref={scroll} aria-live="polite">
-            {reading && <span>Loading history…</span>}
-            {!turns.length && (
-              <>
-                <h3>What are we cooking?</h3>
-                <p>
-                  I can use your pantry, preferences and relevant recipes. Check
-                  allergens independently. Keep personal details out of chat.
-                </p>
-              </>
-            )}
-            {turns.map((t, i) => (
-              <section key={i}>
-                <div className="question">{t.question}</div>
-                <p>{t.answer}</p>
-                <button
-                  className="link"
-                  aria-label="Copy response"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(t.answer);
-                      say("Copied");
-                    } catch {
-                      say("Could not copy");
-                    }
-                  }}
-                >
-                  <Copy />
-                </button>
-                {!!t.items?.length && (
-                  <div className="panel">
-                    <p>{t.items.join(", ")}</p>
-                    <button
-                      onClick={async () => {
-                        if (await shopping(t.items))
-                          say("Shopping list updated");
-                        else say("Could not update list");
-                      }}
-                    >
-                      Confirm shopping additions
-                    </button>
-                  </div>
-                )}
-              </section>
-            ))}
-            {busy && (
-              <>
-                <div className="question">{pending}</div>
-                <span className="thinking">Genie is thinking…</span>{" "}
-                <button
-                  className="link"
-                  onClick={() => controller.current?.abort()}
-                >
-                  Stop
-                </button>
-              </>
-            )}
-            {error && (
-              <p role="alert">
-                {error}{" "}
-                {text && (
-                  <button className="soft" onClick={() => send(text)}>
-                    Retry
-                  </button>
-                )}
-              </p>
-            )}
-          </div>
-          <div role="status">{feedback}</div>
-          <div className="suggestions">
-            {(item
-              ? [
-                  "Explain the first step",
-                  "How could I add more protein?",
-                  "Make a shopping list for this recipe",
-                ]
-              : [
-                  "Suggest meals from my saved recipes",
-                  "What can I cook with my pantry?",
-                  "How can I use up leftovers?",
-                ]
-            ).map((q) => (
-              <button
-                className="chip"
-                key={q}
-                disabled={busy || reading}
-                onClick={() => send(q)}
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              send(text);
-            }}
-          >
-            <input
-              aria-label="Ask a cooking question"
-              value={text}
-              maxLength={600}
-              onChange={(e) => type(e.target.value)}
-              placeholder="Ask a cooking question…"
-              disabled={busy || reading}
-            />
-            <button
-              aria-label="Send"
-              disabled={busy || reading || !text.trim()}
-            >
-              <Send />
-            </button>
-          </form>
-        </dialog>
+        </div>
       )}
-    </>
+    </section>
   );
 }

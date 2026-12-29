@@ -5,11 +5,29 @@ export async function api(path, method = "GET", body, signal) {
     credentials: "same-origin",
     headers: body ? { "Content-Type": "application/json" } : {},
     body: JSON.stringify(body),
+  }).catch((e) => {
+    if (e.name === "AbortError") throw e;
+    throw new Error(
+      "Connection lost. Check your internet connection and try again.",
+    );
   });
   if (res.status === 204) return;
   const data = await res.json().catch(() => null);
   if (res.status === 401 && !["auth/login", "auth/register"].includes(path))
     window.dispatchEvent(new Event("expired"));
+  if (!res.ok && (path.startsWith("generate") || path === "assistant")) {
+    if (res.status === 429)
+      throw new Error("Please wait a little before trying again.");
+    if (res.status === 400)
+      throw new Error(
+        "Check your ingredients and preferences, then try again.",
+      );
+    throw new Error(
+      path === "assistant"
+        ? "Genie couldn’t answer that. Please try again."
+        : "We couldn’t finish your recipe. Your ingredients are still here. Please try again.",
+    );
+  }
   if (!res.ok || !data)
     throw Object.assign(
       new Error(

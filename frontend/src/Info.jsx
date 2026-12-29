@@ -9,6 +9,7 @@ import {
   MessageCircle,
   Printer,
 } from "lucide-react";
+import Photo from "./Photo";
 import { api } from "./api";
 const github = "https://github.com/Ishanx22",
   repo = github + "/RecipeApp";
@@ -57,16 +58,21 @@ function Shared() {
   const r = data.recipe;
   return (
     <main className="shared">
-      <small>Shared recipe · Read only</small>
-      <h1>{r.title}</h1>
-      <p>
-        {r.minutes && r.minutes + " min · "}
-        {r.servings && r.servings + " servings"}
-      </p>
-      <button onClick={() => window.print()}>
-        <Printer />
-        Print
-      </button>
+      <div className="recipe-lead">
+        <Photo item={r} local />
+        <div>
+          <small>Shared recipe · Read only</small>
+          <h1>{r.title}</h1>
+          <p>
+            {r.minutes && r.minutes + " min · "}
+            {r.servings && r.servings + " servings"}
+          </p>
+          <button onClick={() => window.print()}>
+            <Printer />
+            Print
+          </button>
+        </div>
+      </div>
       <div className="workspace">
         <section>
           <h3>Method</h3>
@@ -96,18 +102,15 @@ export default function Info({ page }) {
   if (page === "share") return <Shared />;
   const contact = page === "contact";
   return (
-    <main>
-      <section className="story">
-        <div>
-          <small>{contact ? "Contact" : "About Recipe Genie"}</small>
-          <h1>
-            {contact ? "Let’s talk food." : "The ingredients come first."}
-          </h1>
-          {contact ? (
-            <>
+    <main className={contact ? "contact" : "about"}>
+      {contact ? (
+        <>
+          <h1>Get in touch</h1>
+          <div className="contact-body">
+            <div>
               <p>
-                Share feedback with Ishan through GitHub Issues. Reports are
-                public, so leave out account details and personal information.
+                Send Ishan a note through GitHub Issues. Posts are public, so
+                leave out private details.
               </p>
               {[
                 [
@@ -142,48 +145,38 @@ export default function Info({ page }) {
                   <ArrowUpRight />
                 </a>
               ))}
-            </>
-          ) : (
-            <>
+            </div>
+            <img src="/table.webp" alt="A table set for dinner" />
+          </div>
+        </>
+      ) : (
+        <>
+          <section className="story">
+            <img
+              src="/kitchen.webp"
+              alt="A counter filled with colourful chopped vegetables"
+            />
+            <div>
+              <h1>About Recipe Genie</h1>
               <p>
-                Dinner often starts with a half-used bunch of herbs and a short
-                evening. Recipe Genie helps you turn the food you already have
-                into a meal you have time to cook.
+                It’s easy to find a recipe and then discover you’re missing half
+                the ingredients. Here, you start with what you already have.
               </p>
-              <Link to="/" className="btn">
-                Explore Recipe Genie
+              <p>
+                Choose a cuisine, a time limit and how many people you’re
+                feeding. Genie suggests a recipe around your preferences and
+                stays with you for questions as you cook.
+              </p>
+              <p>
+                Your saved recipes come back into play, too. We compare
+                ingredients and show what’s already on hand and what’s missing.
+              </p>
+              <Link to="/app" className="btn">
+                Create a recipe
               </Link>
-            </>
-          )}
-        </div>
-        <img src={contact ? "/table.webp" : "/kitchen.webp"} alt="" />
-      </section>
-      {!contact && (
-        <section className="features reveal">
-          {[
-            [
-              "01",
-              "Start with your pantry",
-              "Save quantities and dates. Your library ranks recipes by ingredient overlap, time and preferences, giving a little extra weight to food due soon.",
-            ],
-            [
-              "02",
-              "Ask Genie",
-              "Generate a recipe, explore swaps or ask about a step. Genie uses relevant kitchen context. Always double-check allergens and cooking advice.",
-            ],
-            [
-              "03",
-              "Behind the scenes",
-              "Express validates model responses and shares simultaneous requests. MongoDB stores your cookbook and Redis reuses recent results for your account.",
-            ],
-          ].map(([n, title, copy]) => (
-            <article key={n}>
-              <small>{n}</small>
-              <h3>{title}</h3>
-              <p>{copy}</p>
-            </article>
-          ))}
-        </section>
+            </div>
+          </section>
+        </>
       )}
       <Developer />
     </main>
