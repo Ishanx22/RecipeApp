@@ -10,6 +10,7 @@ import {
 } from "react-router-dom";
 import {
   ChefHat,
+  LayoutDashboard,
   ArrowRight,
   Eye,
   EyeOff,
@@ -24,6 +25,7 @@ import "@fontsource/dm-sans/latin-600.css";
 import "@fontsource/fraunces/latin-500.css";
 import "./index.css";
 import { api } from "./api";
+const Info = lazy(() => import("./Info"));
 const Kitchen = lazy(() => import("./Kitchen"));
 class Boundary extends Component {
   state = { failed: false };
@@ -46,7 +48,7 @@ function Landing({ user, draft, setDraft }) {
     <main>
       <section className="hero">
         <div>
-          <small>From pantry to plate</small>
+          <small className="eyebrow">From pantry to plate</small>
           <h1>
             Good food,
             <br />
@@ -80,13 +82,16 @@ function Landing({ user, draft, setDraft }) {
         </div>
         <figure>
           <img
-            src="/pasta.webp"
-            alt="A freshly prepared pasta dish"
+            src="/bowl.webp"
+            alt="A colourful grain bowl with herbs and vegetables"
             fetchPriority="high"
           />
+          <figcaption>
+            <Sparkles /> Made for your pantry
+          </figcaption>
         </figure>
       </section>
-      <section className="features">
+      <section className="features reveal">
         {[
           [
             Sparkles,
@@ -138,7 +143,7 @@ function Auth({ signup, setUser }) {
   }
   return (
     <main className="auth">
-      <img src="/pasta.webp" alt="" />
+      <img src={signup ? "/salad.webp" : "/pasta.webp"} alt="" />
       <form onSubmit={submit}>
         <small>Your personal cookbook</small>
         <h2>{signup ? "Create an account" : "Welcome back"}</h2>
@@ -194,13 +199,36 @@ export default function App() {
     [error, fail] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => {
+    const title =
+      {
+        "/": "Your kitchen companion",
+        "/about": "About",
+        "/contact": "Contact",
+        "/app": "Recipe studio",
+        "/recipes": "My library",
+        "/plan": "Plan & shop",
+        "/profile": "My preferences",
+        "/kitchen": "My kitchen",
+        "/login": "Log in",
+        "/signup": "Sign up",
+      }[pathname] || "Shared recipe";
+    document.title = title + " · Recipe Genie";
+    document.querySelector('meta[name="description"]').content =
+      title +
+      " | Cook with your pantry, get help from Genie and plan your meals.";
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  useEffect(() => {
     const c = new AbortController();
     function expired() {
       setUser(null);
       setDraft("");
       if (
         location.pathname !== "/" &&
-        !["/login", "/signup"].includes(location.pathname)
+        !["/login", "/signup", "/about", "/contact"].includes(
+          location.pathname,
+        ) &&
+        !location.pathname.startsWith("/share/")
       )
         notify("Sign in to continue");
     }
@@ -250,6 +278,7 @@ export default function App() {
             {user ? (
               <>
                 {[
+                  ["/kitchen", "Kitchen", LayoutDashboard],
                   ["/app", "Create", Sparkles],
                   ["/recipes", "Library", BookOpen],
                   ["/plan", "Plan", ShoppingBasket],
@@ -266,6 +295,12 @@ export default function App() {
               </>
             ) : (
               <>
+                <NavLink className="wide" to="/about">
+                  About
+                </NavLink>
+                <NavLink className="wide" to="/contact">
+                  Contact
+                </NavLink>
                 <Link to="/login">Log in</Link>
                 <Link className="btn" to="/signup">
                   Sign up
@@ -295,18 +330,9 @@ export default function App() {
               }
             />
           ))}
-          <Route path="/about" element={<Landing {...props} />} />
-          <Route
-            path="/contact"
-            element={
-              <main>
-                <h2>Contact</h2>
-                <a href="https://github.com/Ishanx22/RecipeApp/issues">
-                  Report an issue on GitHub
-                </a>
-              </main>
-            }
-          />
+          <Route path="/about" element={<Info page="about" />} />
+          <Route path="/contact" element={<Info page="contact" />} />
+          <Route path="/share/:token" element={<Info page="share" />} />
           <Route
             path="*"
             element={
@@ -322,8 +348,22 @@ export default function App() {
         </Routes>
       </Suspense>
       <footer>
-        Recipe Genie <Link to="/about">About</Link>
-        <Link to="/contact">Contact</Link>
+        <div>
+          <Link className="brand" to="/">
+            <ChefHat /> Recipe Genie
+          </Link>
+          <p>From your pantry to the dinner table.</p>
+        </div>
+        <div>
+          <strong>Explore</strong>
+          <Link to="/about">About</Link>
+          <Link to="/contact">Contact</Link>
+        </div>
+        <div>
+          <strong>Project</strong>
+          <a href="https://github.com/Ishanx22/RecipeApp">GitHub</a>
+          <a href="https://github.com/Ishanx22">Ishan Singla</a>
+        </div>
       </footer>
       <div className={toast ? "toast" : ""} role="status">
         {toast}
@@ -331,3 +371,4 @@ export default function App() {
     </Boundary>
   );
 }
+import "./product.css";

@@ -13,9 +13,35 @@ import {
   CalendarPlus,
 } from "lucide-react";
 import { api, scale, split } from "./api";
-const diets = ["Any", "Vegetarian", "Vegan"];
+import { Dates, Reminders, Plan, Cook, Sharing, Dashboard } from "./Tools";
+import Genie from "./Genie";
+import { combine } from "./shopping";
+const diets = [
+  "Any",
+  "Vegetarian",
+  "Omnivore",
+  "Vegan",
+  "Eggetarian",
+  "Pescatarian",
+  "Jain",
+];
+const label = (v) =>
+  v === "Any"
+    ? "No preference"
+    : v === "Omnivore"
+      ? "Non-vegetarian / Omnivore"
+      : v;
+
 const options = {
   diet: diets,
+  goal: [
+    "Any",
+    "High protein",
+    "Low carbohydrate",
+    "High fibre",
+    "Balanced",
+    "Low fat",
+  ],
   cuisine: [
     "Any",
     "Indian",
@@ -36,14 +62,21 @@ const numbers = {
   protein: ["Min protein (g) / person", 500],
 };
 function Preferences({ settings: s }) {
+  const [choices, choose] = useState(s);
   return (
     <div className="fields">
       {Object.entries(options).map(([key, values]) => (
         <label key={key}>
-          {key}
-          <select name={key} defaultValue={s[key]}>
+          {key === "goal" ? "Nutrition goal" : key}
+          <select
+            name={key}
+            value={choices[key] || "Any"}
+            onChange={(e) => choose({ ...choices, [key]: e.target.value })}
+          >
             {values.map((v) => (
-              <option key={v}>{v}</option>
+              <option value={v} key={v}>
+                {label(v)}
+              </option>
             ))}
           </select>
         </label>
@@ -70,6 +103,30 @@ function Preferences({ settings: s }) {
           placeholder="Peanuts, milk"
         />
       </label>
+      <label>
+        Allergies
+        <input
+          name="allergies"
+          defaultValue={s.allergies?.join(", ")}
+          placeholder="Sesame, shellfish"
+        />
+      </label>
+      <fieldset className="proteins">
+        <legend>Preferred proteins · optional</legend>
+        {["Chicken", "Eggs", "Fish", "Seafood", "Mutton", "Other meats"].map(
+          (x) => (
+            <label key={x}>
+              <input
+                type="checkbox"
+                name="proteins"
+                value={x}
+                defaultChecked={s.proteins?.includes(x)}
+              />
+              {x}
+            </label>
+          ),
+        )}
+      </fieldset>
     </div>
   );
 }
@@ -78,6 +135,8 @@ function preferences(form) {
   for (const key in numbers)
     if (data[key]) data[key] = Number(data[key]);
     else delete data[key];
+  data.allergies = split(data.allergies);
+  data.proteins = new FormData(form).getAll("proteins");
   data.exclude = split(data.exclude);
   return data;
 }
@@ -85,6 +144,7 @@ function Create({ draft, setDraft, s, run, save, open, busy, ...props }) {
   const [items, set] = useState(() => (draft ? split(draft) : s.pantry || [])),
     [input, type] = useState(""),
     [snapshot, match] = useState();
+  const [expiry, setExpiry] = useState(s.expiry || []);
   const matches =
     snapshot?.version === props.version ? snapshot?.rows : undefined;
   const current = split([...items, input].join(","));
@@ -98,10 +158,16 @@ function Create({ draft, setDraft, s, run, save, open, busy, ...props }) {
     e.preventDefault();
     const data = preferences(e.currentTarget);
     change(current);
-    run(async () =>
+    props.generate(async (signal) =>
       open(
-        (await api("generate", "POST", { ...data, ingredients: current }))
-          .recipe,
+        (
+          await api(
+            "generate",
+            "POST",
+            { ...data, ingredients: current },
+            signal,
+          )
+        ).recipe,
       ),
     );
   }
@@ -144,7 +210,15 @@ function Create({ draft, setDraft, s, run, save, open, busy, ...props }) {
                 type="button"
                 className="chip"
                 key={v}
-                onClick={() => change(items.filter((x) => x !== v))}
+                onClick={(e) => {
+                  const button = e.currentTarget;
+                  button.classList.add("leaving");
+                  setTimeout(() => {
+                    set((prev) => prev.filter((x) => x !== v));
+                    setDraft(items.filter((x) => x !== v).join(", "));
+                    match(undefined);
+                  }, 140);
+                }}
               >
                 {v}
                 <X />
@@ -157,7 +231,12 @@ function Create({ draft, setDraft, s, run, save, open, busy, ...props }) {
               className="link"
               onClick={() => {
                 change(current);
-                run(() => save({ pantry: current }));
+                run(() =>
+                  save({
+                    pantry: current,
+                    expiry: expiry.filter((x) => current.includes(x.item)),
+                  }),
+                );
               }}
             >
               Save pantry
@@ -173,6 +252,7 @@ function Create({ draft, setDraft, s, run, save, open, busy, ...props }) {
               Clear
             </button>
           </div>
+          <Dates items={current} expiry={expiry} setExpiry={setExpiry} />
           <hr />
           <Preferences settings={s} />
           <p>
@@ -185,7 +265,8 @@ function Create({ draft, setDraft, s, run, save, open, busy, ...props }) {
           </button>
         </form>
         <aside>
-          <img src="/pasta.webp" loading="lazy" alt="" />
+          <img src="/kitchen.webp" alt="Prepared vegetables and herbs" />
+          <Reminders s={s} />
           <h3>From your library</h3>
           <p>
             Rank your latest 100 recipes by pantry coverage, time and
@@ -285,6 +366,7 @@ function Card({ item: r, result, detail, remove, favorite, shopping }) {
 }
 function Library(props) {
   const [q, search] = useState(""),
+    [filters, setFilters] = useState({}),
     [sort, order] = useState("recent"),
     [fav, filter] = useState(false),
     [diet, choose] = useState("Any"),
@@ -295,6 +377,9 @@ function Library(props) {
     page,
     sort,
     limit: 9,
+    ...Object.fromEntries(
+      Object.entries(filters).filter(([, v]) => v && v !== "Any"),
+    ),
     diet,
     ...(q.trim() ? { q: q.trim() } : {}),
     ...(fav ? { favorite: true } : {}),
@@ -325,8 +410,13 @@ function Library(props) {
   };
   return (
     <>
-      <small>My cookbook</small>
-      <h2>Saved recipes</h2>
+      <section className="library-head">
+        <div>
+          <small>My cookbook</small>
+          <h2>Saved recipes</h2>
+        </div>
+        <img src="/spices.webp" alt="" />
+      </section>
       <div className="fields">
         <label>
           Search by title
@@ -350,7 +440,42 @@ function Library(props) {
           Diet
           <select onChange={reset(choose)}>
             {diets.map((x) => (
-              <option key={x}>{x}</option>
+              <option value={x} key={x}>
+                {label(x)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {["cuisine", "difficulty"].map((k) => (
+          <label key={k}>
+            {k}
+            <select onChange={reset((v) => setFilters({ ...filters, [k]: v }))}>
+              {options[k].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <label>
+          Ingredient
+          <input
+            maxLength={60}
+            placeholder="Tomato"
+            onChange={reset((v) =>
+              setFilters({ ...filters, ingredient: v.trim() }),
+            )}
+          />
+        </label>
+        <label>
+          Max time
+          <select
+            onChange={reset((v) => setFilters({ ...filters, minutes: v }))}
+          >
+            <option value="">Any time</option>
+            {[15, 30, 45, 60, 90].map((n) => (
+              <option key={n} value={n}>
+                {n} min
+              </option>
             ))}
           </select>
         </label>
@@ -415,7 +540,20 @@ function Modal({ children, close }) {
     </dialog>
   );
 }
-function Detail({ item: r, run, open, notify, shopping, save, s, refresh }) {
+function Detail({
+  item: r,
+  run,
+  open,
+  notify,
+  shopping,
+  save,
+  s,
+  refresh,
+  user,
+  draft,
+  generate,
+}) {
+  const [cooking, cook] = useState(false);
   const [editing, edit] = useState(false),
     [count, set] = useState(r.servings || 1);
   const ingredients = r.ingredients.map((x) =>
@@ -432,6 +570,12 @@ function Detail({ item: r, run, open, notify, shopping, save, s, refresh }) {
     refresh();
     notify("Saved to library");
   }
+  if (cooking)
+    return (
+      <Cook user={user} item={{ ...r, ingredients }} back={() => cook(false)}>
+        <Genie item={r} shopping={shopping} draft={draft} />
+      </Cook>
+    );
   if (editing)
     return (
       <form
@@ -451,7 +595,9 @@ function Detail({ item: r, run, open, notify, shopping, save, s, refresh }) {
               .map((v) => v.trim())
               .filter(Boolean);
           // Preserve estimates and dietary labels only for unchanged ingredients.
-          if (JSON.stringify(body.ingredients) === JSON.stringify(r.ingredients)) {
+          if (
+            JSON.stringify(body.ingredients) === JSON.stringify(r.ingredients)
+          ) {
             for (const key of ["diet", "calories", "protein"]) {
               if (r[key] !== undefined) body[key] = r[key];
             }
@@ -493,6 +639,8 @@ function Detail({ item: r, run, open, notify, shopping, save, s, refresh }) {
       </small>
       <h2>{r.title}</h2>
       <div className="row tools">
+        <button onClick={() => cook(true)}>Start cooking</button>
+        <Genie item={r} shopping={shopping} draft={draft} />
         {!r._id && (
           <button onClick={() => run(() => persist(r))}>Save recipe</button>
         )}
@@ -518,6 +666,7 @@ function Detail({ item: r, run, open, notify, shopping, save, s, refresh }) {
           Print
         </button>
       </div>
+      {r._id && <Sharing item={r} run={run} notify={notify} />}
       {(r.calories || r.protein) && (
         <p>
           AI estimate per serving · {r.calories && r.calories + " kcal "}{" "}
@@ -557,13 +706,18 @@ function Detail({ item: r, run, open, notify, shopping, save, s, refresh }) {
             onSubmit={(e) => {
               e.preventDefault();
               const action = e.target.elements.action.value;
-              run(async () =>
+              generate(async (signal) =>
                 open(
                   (
-                    await api("generate/" + r._id, "POST", {
-                      action,
-                      ...(action === "Resize" ? { servings: count } : {}),
-                    })
+                    await api(
+                      "generate/" + r._id,
+                      "POST",
+                      {
+                        action,
+                        ...(action === "Resize" ? { servings: count } : {}),
+                      },
+                      signal,
+                    )
                   ).recipe,
                 ),
               );
@@ -580,7 +734,9 @@ function Detail({ item: r, run, open, notify, shopping, save, s, refresh }) {
                   "Budget friendly",
                   ...(r.servings ? ["Resize"] : []),
                 ].map((v) => (
-                  <option key={v}>{v}</option>
+                  <option value={v} key={v}>
+                    {label(v)}
+                  </option>
                 ))}
               </select>
             </label>
@@ -612,67 +768,6 @@ function Detail({ item: r, run, open, notify, shopping, save, s, refresh }) {
     </>
   );
 }
-function Plan({ s, run, save }) {
-  return (
-    <>
-      <small>Kitchen organiser</small>
-      <h2>Plan & shop</h2>
-      <div className="grid">
-        {["plan", "shopping"].map((key) => {
-          const items = s[key] || [];
-          return (
-            <section className="panel" key={key}>
-              <h3>{key === "plan" ? "Upcoming meals" : "Shopping list"}</h3>
-              {!items.length && (
-                <p>
-                  Add meals and ingredients from a{" "}
-                  <Link to="/recipes">saved recipe</Link>.
-                </p>
-              )}
-              {items
-                .map((v, i) => ({ v, i }))
-                .sort((a, b) => a.v.day?.localeCompare(b.v.day) || 0)
-                .map(({ v, i }) => (
-                  <label key={i} className="check">
-                    <input
-                      type="checkbox"
-                      checked={false}
-                      onChange={() =>
-                        run(() =>
-                          save({ [key]: items.filter((_, j) => i !== j) }),
-                        )
-                      }
-                    />
-                    {v.day ? v.day + " · " + v.title : v}
-                  </label>
-                ))}
-              {key === "shopping" && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const f = e.target;
-                    run(async () => {
-                      await save({
-                        shopping: [...items, f.elements.item.value.trim()],
-                      });
-                      f.reset();
-                    });
-                  }}
-                >
-                  <label>
-                    Add an item
-                    <input name="item" required maxLength={300} />
-                  </label>
-                  <button>Add</button>
-                </form>
-              )}
-            </section>
-          );
-        })}
-      </div>
-    </>
-  );
-}
 export default function Kitchen(props) {
   const { user, setUser, notify } = props,
     s = user.settings || {};
@@ -681,14 +776,46 @@ export default function Kitchen(props) {
     [item, open] = useState(),
     [deleting, remove] = useState(),
     [version, bump] = useState(0);
+  const controller = useRef();
+  const [generating, loading] = useState(false);
+  const historyKey = "recent:" + user.id;
+  const [recent, viewed] = useState(() =>
+    JSON.parse(localStorage.getItem(historyKey) || "[]"),
+  );
+  useEffect(() => () => controller.current?.abort(), []);
+  function generate(fn) {
+    run(async () => {
+      const c = new AbortController();
+      controller.current = c;
+      loading(true);
+      try {
+        await fn(c.signal);
+      } finally {
+        loading(false);
+      }
+    });
+  }
+  const loader = generating ? (
+    <div className="generating" role="status">
+      <Sparkles />
+      <span>
+        Genie is preparing your recipe… Free models may take a minute.
+      </span>
+      <button className="soft" onClick={() => controller.current?.abort()}>
+        Cancel generation
+      </button>
+    </div>
+  ) : null;
   const refresh = () => bump((n) => n + 1);
   async function run(fn) {
     if (busy) return;
     set(true);
     try {
       await fn();
+      return true;
     } catch (e) {
-      notify(e.message);
+      notify(e.name === "AbortError" ? "Generation cancelled" : e.message);
+      return false;
     } finally {
       set(false);
     }
@@ -699,6 +826,8 @@ export default function Kitchen(props) {
   }
   const shared = {
     ...props,
+    generate,
+    recent,
     s,
     busy,
     run,
@@ -708,11 +837,24 @@ export default function Kitchen(props) {
     remove,
     refresh,
     shopping: (items) =>
-      run(() =>
-        save({ shopping: [...new Set([...(s.shopping || []), ...items])] }),
-      ),
+      run(() => {
+        const shopping = combine(s.shopping || [], items, s.pantry || []);
+        return save({
+          shopping,
+          checked: (s.checked || []).filter((x) => shopping.includes(x)),
+        });
+      }),
     detail: (r) =>
-      run(async () => open((await api("recipes/" + r._id)).recipe)),
+      run(async () => {
+        const { recipe } = await api("recipes/" + r._id);
+        open(recipe);
+        const rows = [
+          { title: recipe.title, _id: recipe._id },
+          ...recent.filter((x) => x._id !== recipe._id),
+        ].slice(0, 5);
+        viewed(rows);
+        localStorage.setItem(historyKey, JSON.stringify(rows));
+      }),
     favorite: (r) =>
       run(async () => {
         await api("recipes/" + r._id, "PATCH", { favorite: !r.favorite });
@@ -723,38 +865,58 @@ export default function Kitchen(props) {
   return (
     <main>
       <fieldset disabled={busy}>
-        {pathname === "/app" ? (
+        {pathname === "/kitchen" ? (
+          <Dashboard {...shared} />
+        ) : pathname === "/app" ? (
           <Create {...shared} />
         ) : pathname === "/recipes" ? (
           <Library {...shared} />
         ) : pathname === "/plan" ? (
           <Plan {...shared} />
         ) : pathname === "/profile" ? (
-          <form
-            className="panel"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const data = preferences(e.target);
-              data.calories ??= null;
-              data.protein ??= null;
-              run(() => save(data));
-            }}
-          >
-            <small>{user.username}</small>
-            <h2>Cooking preferences</h2>
-            <Preferences settings={s} />
-            <button>Save preferences</button>
-          </form>
+          <div className="profile">
+            <form
+              className="panel"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const data = preferences(e.target);
+                data.calories ??= null;
+                data.protein ??= null;
+                run(() => save(data));
+              }}
+            >
+              <small>{user.username}</small>
+              <h2>Cooking preferences</h2>
+              <Preferences settings={s} />
+              <p>
+                Dietary rules take precedence over preferred proteins. AI cannot
+                guarantee allergen safety.
+              </p>
+              <button>Save preferences</button>
+            </form>
+            <img src="/spices.webp" alt="Spices and fresh herbs" />
+          </div>
         ) : (
           <Navigate to="/app" replace />
         )}
       </fieldset>
+      {!item && (
+        <>
+          {loader}
+          <Genie {...shared} />
+        </>
+      )}
       {item && (
-        <Modal close={() => open(null)}>
+        <Modal
+          close={() => {
+            controller.current?.abort();
+            open(null);
+          }}
+        >
           <fieldset disabled={busy}>
             <Detail key={item._id || "draft"} item={item} {...shared} />
           </fieldset>
-          {busy && <p role="status">Working…</p>}
+          {loader}
           {props.toast && (
             <div role="status" className="toast">
               {props.toast}
@@ -771,6 +933,9 @@ export default function Kitchen(props) {
             onClick={() =>
               run(async () => {
                 await api("recipes/" + deleting._id, "DELETE");
+                const remaining = recent.filter((x) => x._id !== deleting._id);
+                viewed(remaining);
+                localStorage.setItem(historyKey, JSON.stringify(remaining));
                 remove(null);
                 refresh();
                 notify("Recipe deleted");
