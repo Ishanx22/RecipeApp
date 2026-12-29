@@ -21,6 +21,12 @@ test("a failed request preserves ingredients and chat opens without inference", 
   expect(calls).toBe(0);
   await page.getByLabel("Available ingredients").fill("pasta, tomato");
   await click("Add ingredients");
+  await page.locator("summary").first().click();
+  await page.getByLabel("Min protein per serving (g)").fill("30");
+  await page.getByLabel("Max kcal per serving").fill("100");
+  await click("Generate Recipe");
+  await expect(page.getByText(/protein target alone/i).first()).toBeVisible();
+  await page.getByLabel("Max kcal per serving").fill("600");
   await page.route("**/api/generate", (route) =>
     route.fulfill({ status: 502, json: { error: "Provider unavailable" } }),
   );

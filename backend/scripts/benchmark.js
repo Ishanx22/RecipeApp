@@ -71,7 +71,8 @@ try {
     rank();
     await measure("ranking " + n, 30, 1, rank);
   }
-  const generate = (i) => g.generate(owner, { ingredients: ["bread " + i] });
+  const generate = (i) =>
+    g.generate(owner, { ingredients: ["bread", "spice " + i] });
   await measure("miss", 30, 1, generate);
   await measure("hit", 30, 1, generate);
   await measure("same key", 20, 20, () => generate(50));

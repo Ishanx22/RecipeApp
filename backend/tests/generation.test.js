@@ -95,6 +95,57 @@ test("generation validates input and handles malformed AI output", async () => {
 
   assert.equal(invalidShape.body.error, "Invalid AI recipe format");
 
+  let attempts = 0;
+  const target = {
+    ingredients: ["chicken"],
+    protein: 30,
+    calories: 600,
+    minutes: 30,
+    servings: 2,
+    diet: "Omnivore",
+  };
+  globalThis.fetch = async (_, options) => {
+    const payload = JSON.parse(options.body);
+    attempts++;
+    const recipe = {
+      title: "Chicken",
+      ingredients: ["300 g chicken breast"],
+      instructions: ["Roast."],
+      diet: "Omnivore",
+      servings: 2,
+      minutes: 25,
+      protein: attempts === 1 ? 19 : 32,
+      calories: 400,
+    };
+    assert.equal(
+      JSON.parse(payload.messages[1].content).protein,
+      attempts <= 2 ? 30 : 40,
+    );
+    if (attempts === 2) assert.equal(payload.model, "openrouter/free");
+    return Response.json({
+      choices: [{ message: { content: JSON.stringify(recipe) } }],
+    });
+  };
+  for (const bad of [
+    { ...target, calories: 100 },
+    { ...target, diet: "Vegan" },
+  ])
+    await agent.post("/api/generate").send(bad).expect(422);
+  assert.equal(attempts, 0);
+  const recovered = await agent.post("/api/generate").send(target).expect(200);
+  assert.equal(recovered.body.recipe.protein, 32);
+  assert.equal(
+    (await agent.post("/api/generate").send(target)).body.cached,
+    true,
+  );
+  assert.equal(attempts, 2);
+  const rejected = await agent
+    .post("/api/generate")
+    .send({ ...target, protein: 40 })
+    .expect(422);
+  assert.equal(rejected.body.code, "protein");
+  assert.equal(attempts, 4);
+  await agent.post("/api/photos").send({}).expect(404);
   let providerCalls = 0;
   globalThis.fetch = async () => {
     providerCalls++;
@@ -116,7 +167,7 @@ test("generation validates input and handles malformed AI output", async () => {
     };
   };
 
-  const ingredients = [`cache-test-${randomBytes(5).toString("hex")}`];
+  const ingredients = ["eggs", `cache-test-${randomBytes(5).toString("hex")}`];
 
   const first = await agent
     .post("/api/generate")
@@ -174,7 +225,7 @@ test("generation validates input and handles malformed AI output", async () => {
 
     const fallback = await agent
       .post("/api/generate")
-      .send({ ingredients: ["fallback-test"] })
+      .send({ ingredients: ["eggs", "fallback-test"] })
       .expect(200);
 
     assert.equal(fallback.body.cached, false);

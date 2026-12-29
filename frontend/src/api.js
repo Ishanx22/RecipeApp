@@ -16,6 +16,23 @@ export async function api(path, method = "GET", body, signal) {
   if (res.status === 401 && !["auth/login", "auth/register"].includes(path))
     window.dispatchEvent(new Event("expired"));
   if (!res.ok && (path.startsWith("generate") || path === "assistant")) {
+    if (res.status === 422 && data?.error) throw new Error(data.error);
+    if (res.status === 504)
+      throw new Error(
+        "This took too long. Your choices are still here. Please try again.",
+      );
+    if (res.status === 413)
+      throw new Error(
+        "This recipe is too long to adapt. Shorten the ingredients or instructions and try again.",
+      );
+    if (data?.code === "invalid_output")
+      throw new Error(
+        "I couldn’t verify the answer. Please try again with the same choices.",
+      );
+    if ([502, 503].includes(res.status))
+      throw new Error(
+        "Genie is temporarily unavailable. Please try again in a few minutes.",
+      );
     if (res.status === 429)
       throw new Error("Please wait a little before trying again.");
     if (res.status === 400)
@@ -25,7 +42,7 @@ export async function api(path, method = "GET", body, signal) {
     throw new Error(
       path === "assistant"
         ? "Genie couldn’t answer that. Please try again."
-        : "We couldn’t finish your recipe. Your ingredients are still here. Please try again.",
+        : "Your recipe couldn’t be prepared. Your choices are saved here. Please try again.",
     );
   }
   if (!res.ok || !data)

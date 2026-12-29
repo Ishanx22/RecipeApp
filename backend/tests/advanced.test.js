@@ -177,3 +177,64 @@ test("personalized generation needs ingredient overlap", () => {
     "Toast",
   );
 });
+
+import { preferences } from "../src/schemas/recipe.js";
+test("profile compatibility hides discontinued fields and incompatible proteins", () => {
+  assert.deepEqual(
+    preferences({
+      diet: "Vegan",
+      proteins: ["Chicken", "Lentils", "Paneer"],
+      plan: [{}],
+      pantry: ["rice"],
+    }),
+    { diet: "Vegan", proteins: ["Lentils"] },
+  );
+  assert.deepEqual(
+    preferences({ diet: "Pescatarian", proteins: ["Fish", "Mutton"] }).proteins,
+    ["Fish"],
+  );
+});
+
+test("nutrition targets require consistent estimates and ingredient matching respects whole words", () => {
+  const input = { protein: 30, calories: 500 };
+  for (const [values, code] of [
+    [{ calories: 450 }, "protein"],
+    [{ protein: 30 }, "calories"],
+    [{ protein: 30, calories: 530 }, "calories"],
+    [{ protein: 40, calories: 120 }, "invalid_output"],
+  ]) {
+    assert.throws(() => validateResult({ ...meal, ...values }, input), {
+      code,
+    });
+  }
+  assert.throws(
+    () =>
+      validateResult(
+        { ...meal, ingredients: ["eggplant"] },
+        { ingredients: ["egg"] },
+      ),
+    { code: "ingredients" },
+  );
+  assert.equal(
+    validateResult(
+      { ...meal, ingredients: ["200 g cooked rice"] },
+      { ingredients: ["rice"] },
+    ).title,
+    "Toast",
+  );
+});
+
+test("metadata in generated titles is rejected before storage", () => {
+  assert.throws(
+    () => validateResult({ ...meal, title: "Pasta (Vegetarian, 20, 450," }, {}),
+    { code: "invalid_output" },
+  );
+  assert.throws(
+    () =>
+      validateResult(
+        { ...meal, title: "Toast (Easy) (2) (350) (Easy) (2) (350)" },
+        {},
+      ),
+    { code: "invalid_output" },
+  );
+});

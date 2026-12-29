@@ -35,7 +35,7 @@ for (const row of fixtures) {
     validateResult(row, input);
     accepted++;
   } catch (err) {
-    if (err.status !== 502) throw err;
+    if (![422, 502].includes(err.status)) throw err;
   }
 }
 console.log({ fixtures: fixtures.length, valid, overlap, accepted });
