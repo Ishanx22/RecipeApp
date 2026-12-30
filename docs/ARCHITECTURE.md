@@ -1,10 +1,12 @@
-# Architecture and failure modes
+# Recipe Genie architecture
+
+The React client and Express API share one HTTPS origin in production. Express serves the Vite build and handles client routes after API and health routes. The API uses MongoDB for durable storage and can operate without Redis. The Node process starts listening after database connection and model initialization.
 
 ## Data ownership
 
-Users contain a normalized unique username, a bcrypt hash excluded from ordinary reads and a settings document validated at the route boundary. Only submitted settings fields are updated. Only current preference keys are returned or forwarded. Legacy fields remain in MongoDB. Concurrent edits to one field use last-write-wins semantics.
+Users contain a normalized unique username, a bcrypt hash excluded from ordinary reads and a settings document validated at the route boundary. Only submitted settings fields are updated. Only current preference keys are returned or forwarded. Concurrent edits to one field use last-write-wins semantics.
 
-Recipes contain owner, title, quantities as strings, ordered instructions, timestamps, favourite state and optional structured labels, time, servings and nutrition estimates. A partial unique compound index enforces owner plus a fingerprint of lowercased title, ingredients and steps. Ordering matters. The backfill leaves older identical copies without a fingerprint when the index reports a collision. Review invalid counts before retiring legacy data.
+Recipes contain owner, title, quantities as strings, ordered instructions, timestamps, favourite state and optional structured labels, time, servings and nutrition estimates. A partial unique compound index enforces owner plus a fingerprint of lowercased title, ingredients and steps. Ordering matters.
 
 Owner plus createdAt and _id supports stable ordering. A second index adds favourite equality. Owner plus lowercased search and _id supports prefix lookup in title order. Recent-first search may need additional filtering or a sort. Lists omit instructions, internal keys and owner. Offsets can shift between requests if writes occur.
 

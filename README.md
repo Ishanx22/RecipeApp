@@ -1,25 +1,75 @@
 # Recipe Genie
 
-Turn ingredients into a recipe, ask questions as you cook and keep your favourites. Built with React, Express, MongoDB, Redis and OpenRouter.
+[![GitHub Actions](https://github.com/Ishanx22/RecipeGenie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ishanx22/RecipeGenie/actions/workflows/ci.yml)
 
-![Tomato penne with contextual cooking help](docs/screenshots/detail1440.png)
+An AI-powered cooking platform with personalized recipes, context-aware cooking assistance and explainable recommendations. Recipe Genie turns ingredients into a meal, then keeps the recipe in view while you ask questions and cook.
 
-## Try a complete cooking session
+[Run locally](#run-locally) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Benchmarks](docs/BENCHMARKS.md) · [Deployment](docs/DEPLOYMENT.md)
 
-1. Enter pasta, tomatoes, garlic and basil on the [landing page](docs/screenshots/landing1440.png). Create an account to continue.
-2. In [Profile](docs/screenshots/profile1440.png), set your usual diet, protein sources, cuisine, exclusions and nutrition targets.
-3. Choose **Create Recipe**. Adjust time and servings, or override preferences for this dish. Matching saves appear as you enter ingredients.
-4. Generate a recipe. Check off ingredients, change portions and open **Start Cooking** for step-by-step instructions and a timer.
-5. Ask **Genie** about a substitution or try a higher-protein variation. Confirming a change generates a separate draft. Save the version you like.
-6. Search **Saved Recipes**, mark favourites or open a recipe to edit, print, copy, share or delete it. A public link shows future edits until revoked.
+![Recipe instructions and contextual Genie assistant](docs/screenshots/detail1440.png)
 
-[Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Benchmarks](docs/BENCHMARKS.md) · [Interview guide](docs/INTERVIEW_PREP.md) · [Deployment checklist](docs/DEPLOYMENT.md)
+## From ingredients to dinner
 
-## Screenshots
+- **Create Recipe** combines ingredients with saved dietary preferences, time and serving constraints. Adjust any of them for a single dish.
+- **Ask Genie** about a step, a substitution or a variation. Confirm a proposed change to generate a separate draft.
+- **Saved Recipes** supports title search, filters, favourites, editing, printing and revocable sharing. Cooking mode tracks steps and a timer on the current device.
+- **Profile** remembers cuisine, diet, preferred proteins, allergies, exclusions and nutrition targets.
 
-Playwright captures use synthetic accounts and a deterministic provider. Run the browser tests for captures at 375, 768, 1440 and 1920 CSS pixels.
+| Recipe creation | Personal cookbook |
+| --- | --- |
+| ![Ingredient chips and cooking preferences](docs/screenshots/studio1440.png) | ![Saved recipes and filters](docs/screenshots/library1440.png) |
 
-[Login](docs/screenshots/login1440.png) · [Registration](docs/screenshots/signup1440.png) · [Generator](docs/screenshots/studio1440.png) · [Mobile generator](docs/screenshots/studio375.png) · [Mobile Genie](docs/screenshots/chat375.png) · [Cooking](docs/screenshots/cook1440.png) · [Cookbook](docs/screenshots/library1440.png) · [Saved recipe](docs/screenshots/saved1440.png) · [Shared recipe](docs/screenshots/shared1440.png) · [About](docs/screenshots/about1440.png) · [Contact](docs/screenshots/contact1440.png)
+[Landing](docs/screenshots/landing1440.png) · [Mobile assistant](docs/screenshots/chat375.png) · [Cooking mode](docs/screenshots/cook1440.png) · [Profile](docs/screenshots/profile1440.png) · [Gallery](docs/screenshots)
+
+Screenshots use synthetic accounts and deterministic model responses from the Playwright suite.
+
+## System architecture
+
+```mermaid
+flowchart LR
+    UI[React 19 · Vite] -->|Same-origin HTTPS| API[Express 5 · Node.js]
+    API -->|Mongoose| DB[(MongoDB)]
+    API --> Rank[Ingredient matching]
+    API --> AI[Generation service]
+    AI -->|Account-scoped keys| Cache[(Redis)]
+    AI -->|Cache miss| Model[OpenRouter free models]
+    API --> Chat[Genie context builder]
+    Chat -->|Bounded recipe and history| Model
+```
+
+The Docker image runs a single non-root Node process. Express serves the Vite build, the REST API and health checks. React loads authenticated screens on demand.
+
+### Generation and assistance
+
+1. Zod validates the request. The server combines profile defaults and overrides, checks obvious conflicts and builds a structured prompt.
+2. A process-local map shares one pending operation among identical requests. The Redis key includes the account, schema namespace, model and normalized input. Valid results expire after five minutes by default.
+3. On a miss, the provider requests structured JSON. The server checks the recipe, ingredient overlap, diet, exclusions, time, servings and requested nutrition estimates before caching. Cached responses pass the same checks.
+4. A rejected first response can trigger a corrective free-model attempt. Transport retries share a 65-second deadline. The final subscriber leaving cancels the upstream request.
+
+Genie retrieves the owned recipe or accepts a draft. It includes up to four relevant exchanges from the account’s 24-turn history. Model output cannot perform writes. A separate authenticated action saves a draft.
+
+### Recommendations and storage
+
+The ranker normalizes ingredient names, quantities and aliases. It screens up to 100 recent saves for dietary conflicts, ranks ingredient coverage and missing items, then adds bonuses for favourites, cuisine and cooking time. The UI explains why a recipe matched.
+
+MongoDB stores account preferences and recipe documents. Compound indexes support owner-scoped pagination, favourites and title-prefix search. A unique owner and content fingerprint index prevents duplicate saves. Offset pagination keeps the API simple but becomes more expensive on deep pages.
+
+### Security and resilience
+
+Passwords use bcrypt. The API verifies one-hour JWT sessions in HttpOnly, SameSite Strict cookies with Secure enabled in production. Write requests check Origin and fetch metadata. Ownership comes from the verified session. Public sharing uses a revocable bearer link.
+
+Rate limits, request size limits and centralized errors bound failures. Structured logs omit request bodies and cookies. Redis outages allow uncached generation. MongoDB outages fail readiness. Shutdown drains requests before closing connections.
+
+## Local measurements
+
+| Operation | Median | P95 |
+| --- | ---: | ---: |
+| Rank 100 recipes | 0.612 ms | 0.718 ms |
+| Redis hit | 0.512 ms | 1.234 ms |
+| Redis miss with simulated 40 ms provider | 43.423 ms | 45.106 ms |
+| 20 concurrent requests for one cold key | 43.362 ms | 43.550 ms |
+
+The burst made **one provider call**. Vite emitted **246.52 kB** of initial JavaScript (80.11 kB gzip). These are local measurements. [Reproduction steps, datasets and limits](docs/BENCHMARKS.md).
 
 ## Run locally
 
@@ -39,7 +89,7 @@ npm --prefix backend run dev
 npm --prefix frontend run dev
 ```
 
-Open http://localhost:5173. Vite proxies /api to port 5001. Use the exact configured origin. For existing v2 saves, back up MongoDB and run `cd backend && node scripts/backfill.js` once to populate title search and duplicate keys. Existing duplicates are retained. Stop local infrastructure with `docker compose -p recipegenie down` to preserve the named data volume.
+Open http://localhost:5173. Vite proxies /api to port 5001. Use the exact configured origin. Stop local infrastructure with `docker compose -p recipegenie down` to preserve the named data volume.
 
 ## Verify
 
@@ -56,11 +106,11 @@ sh scripts/smoke.sh
 
 Tests use local MongoDB on 27018 and Redis on 6380 with mock AI. Playwright needs ports 5019 and 5189. CI performs audits, integration and browser tests, lint, build and Docker smoke checks.
 
-## Limits and privacy
+The suite includes 28 backend tests and three Playwright tests. GitHub Actions audits dependencies and verifies the production image. The [OpenAPI specification](docs/openapi.json) describes request schemas. The [deployment guide](docs/DEPLOYMENT.md) covers HTTPS, dedicated storage and optional caching.
 
-Recipe and chat requests send relevant cooking data to an external model. Avoid personal details. Independently check allergens, quantities, nutritional estimates and cooking instructions. Serving adjustments scale supported leading quantities. Nutrition values are estimates. The generator checks any requested protein minimum and calorie maximum against the returned estimates. If the targets conflict, adjust them under Recipe preferences. For temporary errors, retry without re-entering your ingredients.
+## Trade-offs and limits
 
-A local benchmark reduced 20 simultaneous identical requests to one simulated provider call. Initial production JavaScript is 246.52 kB, down 55.4% from the 552.98 kB baseline. See the benchmark notes for regressions and scope.
+Single-flight coordination and rate limits are local to each process. Free inference can be unavailable or slow. Food matching uses English heuristics. Independently verify allergens, cooking instructions and nutrition estimates. The model receives relevant cooking data, so omit private details. Anyone with a public share link can read the latest saved content until revocation.
 
 ## Credits
 

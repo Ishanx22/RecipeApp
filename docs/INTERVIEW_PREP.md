@@ -12,16 +12,24 @@ There are two paths. For saved meals, the backend loads up to 100 recent recipes
 
 For a new meal, the server constructs a prompt and checks an account-specific Redis key. Concurrent identical calls share one promise. The provider has bounded retries and timeouts. A successful HTTP response still needs parsing, schema validation and constraint checks. I never treat model estimates as verified nutrition. If Redis fails the provider remains usable. If MongoDB fails readiness reports unavailable.
 
-I measured performance with synthetic recipes and an injected 40 ms provider. The median warm cache path took 1.052 ms compared with 43.405 ms for misses locally. That isolates cache behaviour from model variability. I also checked query plans, ran a real-browser flow and tested the non-root container. For multiple replicas I would revisit process-local coordination and introduce shared limits before increasing traffic.
+I measured performance with synthetic recipes and an injected 40 ms provider. The median warm cache path took 0.512 ms compared with 43.423 ms for misses locally. That isolates cache behaviour from model variability. I also checked query plans, ran a real-browser flow and tested the non-root container. For multiple replicas I would revisit process-local coordination and introduce shared limits before increasing traffic.
 
 ## Walkthrough
 
 Start at frontend/src/App.jsx for session initialization, then Kitchen.jsx for generation and library state. Trace backend/src/app.js through routes/generation.routes.js, services/generation.js and services/provider.js. Compare the deterministic services/recommendation.service.js path. Finish with models/recipe.model.js, tests/advanced.test.js and scripts/benchmark.js.
 
+### Trace one request
+
+1. Registration hashes the password. Login checks it and issues a signed cookie. Middleware verifies the signature, issuer, audience and subject. Every private recipe query includes that subject.
+2. Generation validates inputs, merges preferences and checks constraints. A versioned account key joins identical pending requests and checks Redis. A miss requests JSON from a free model. Every result goes through validation before caching.
+3. A rejected first answer can trigger correction. Subscribers cancel independently. If Redis fails, generation still works. If MongoDB fails, readiness fails.
+4. Saving inserts one document with ordered ingredient and instruction arrays. Owner-scoped indexes support favourites, stable pagination and prefix search.
+5. When explaining a recommendation, show how coverage and missing items combine with time, cuisine and favourite bonuses. Describe the 100-recipe candidate bound before discussing scaling.
+
 ## Questions and answers
 
 1. **Why MongoDB?** A recipe and its ordered ingredients and steps are commonly read together. A document allows one read and atomic content edits.
-2. **When would SQL help?** Shared household memberships, ingredient-level nutrition joins would benefit from relational constraints.
+2. **When would SQL help?** Shared household memberships and ingredient-level nutrition joins would benefit from relational constraints.
 3. **Why Redis?** TTL expiry and fast repeated reads reduce requests to a rate-limited provider. MongoDB remains the durable source for saved dishes.
 4. **Why include the owner in cache keys?** Inputs and outputs can reveal private preferences. Per-account keys sacrifice some reuse for isolation.
 5. **Why version the cache?** Prompt or schema changes can invalidate accepted results. A namespace bump lets the old keys expire.
@@ -34,7 +42,7 @@ Start at frontend/src/App.jsx for session initialization, then Kitchen.jsx for g
 12. **How do you prevent cross-user reads?** Scope all queries by authenticated owner, including the original recipe used for modification. Missing and inaccessible IDs both yield 404.
 13. **Why check Origin alongside CORS?** Browsers may send requests whose response is unreadable. The server rejects foreign origins on writes and uses Strict cookies.
 14. **How do you mitigate prompt injection?** Accept constrained fields, separate the system message, disable tool use and validate outputs. Natural-language instructions can still influence generation.
-15. **What happens on malformed JSON?** Reject the response before writing Redis. The client receives a safe error and can retry manually.
+15. **What happens on malformed JSON?** Reject the result before caching. A malformed first response can trigger a bounded correction. If that fails, keep the inputs and show an actionable message.
 16. **Which errors retry?** Transient transport failures and selected HTTP statuses including 429 and 503. There are at most three attempts. A first timeout can retry within a 65-second deadline. A client cancellation stops that subscription.
 17. **Why jitter?** Simultaneous failures can cause synchronized retries. Randomized delay spreads the next attempts.
 18. **How is Retry-After handled?** Parse seconds or HTTP date. Use at least that delay within the short wait budget, otherwise surface the retry interval.
@@ -52,7 +60,7 @@ Start at frontend/src/App.jsx for session initialization, then Kitchen.jsx for g
 30. **How did you reduce JavaScript?** Removed unused effects libraries, loaded the kitchen route separately and compared production Vite output from the same checkout lineage.
 31. **How do you evaluate AI changes?** Run synthetic guard fixtures, then compare candidate prompts on a reviewed dataset for validity, ingredient coverage and dietary errors. Human review remains essential.
 32. **What is the main consistency risk?** Two tabs updating the same recipe can lose changes. Add optimistic version checks before saving edits.
-33. **What would you improve first?** Monitor validation rejection reasons without logging user input. Use that evidence to improve ingredient normalization and provider compatibility.
+33. **What would you improve first?** Aggregate existing rejection codes without logging user input. Use that evidence to improve ingredient normalization and provider compatibility.
 
 34. **How does Genie retrieve context?** It reads the authenticated user’s preferences and recent conversation, scopes the active recipe by owner and ranks recent saved recipes when relevant. The suggested saved-meals question bypasses the model.
 35. **What prevents chat from mutating data?** The model returns validated text and an optional action from a fixed list. Confirmation generates a new draft. Saving it requires a separate authenticated request.

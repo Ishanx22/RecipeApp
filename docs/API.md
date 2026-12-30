@@ -1,4 +1,6 @@
-# HTTP API
+# Recipe Genie API
+
+[OpenAPI 3.1 specification](openapi.json) · [Architecture](ARCHITECTURE.md)
 
 Send JSON to the same origin. Use the session cookie returned by registration or login. Errors have an error string and may include a field. Every request has an X-Request-Id response header. Global API allowance is 180 requests per minute per IP. Login and register share 20 attempts per 15 minutes. Generation and modifications share another 20 per 15 minutes.
 
