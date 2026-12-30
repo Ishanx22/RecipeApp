@@ -151,10 +151,10 @@ test("recipes require login and are isolated by owner", async () => {
   );
   await first
     .patch("/api/auth/me")
-    .send({ pantry: ["bread"] })
+    .send({ exclude: ["bread"] })
     .expect(200);
   assert.deepEqual(
-    (await first.get("/api/auth/me")).body.user.settings.pantry,
+    (await first.get("/api/auth/me")).body.user.settings.exclude,
     ["bread"],
   );
   await request(app).delete(`/api/recipes/${recipeId}`).expect(401);

@@ -1,10 +1,11 @@
+import { compatible } from "../services/diet.js";
 import { Router } from "express";
 import { fields } from "../services/recipe.js";
 import { z } from "zod";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { Recipe } from "../models/recipe.model.js";
 import { User } from "../models/user.model.js";
-import { recipe, query } from "../schemas/recipe.js";
+import { recipe, query, settings, preferences } from "../schemas/recipe.js";
 import { rankRecipes } from "../services/recommendation.service.js";
 const router = Router();
 router.use(authenticate);
@@ -24,14 +25,34 @@ router.post("/", async (req, res) => {
   });
 });
 router.get("/", async (req, res) => {
-  const { page, limit, q, sort, favorite, diet } = query.parse(req.query);
+  const {
+    page,
+    limit,
+    q,
+    sort,
+    favorite,
+    diet,
+    ingredient,
+    minutes,
+    difficulty,
+    cuisine,
+  } = query.parse(req.query);
   const filter = { owner: req.userId };
   if (q)
     filter.search = {
       $regex: "^" + q.toLowerCase().replace(/[.*+?^${()|[\]\\]/g, "\\$&"),
     };
   if (favorite) filter.favorite = true;
-  if (diet && diet !== "Any") filter.diet = diet;
+  if (diet && diet !== "Any") filter.diet = { $in: compatible[diet] ?? [diet] };
+  if (cuisine && cuisine !== "Any") filter.cuisine = cuisine;
+  if (difficulty && difficulty !== "Any") filter.difficulty = difficulty;
+  if (minutes) filter.minutes = { $lte: minutes };
+  if (ingredient)
+    filter.ingredients = {
+      $regex:
+        "\\b" + ingredient.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "s?\\b",
+      $options: "i",
+    };
   const dir = sort === "oldest" ? 1 : -1;
   const order =
     sort === "title" ? { search: 1, _id: 1 } : { createdAt: dir, _id: dir };
@@ -47,8 +68,9 @@ router.get("/", async (req, res) => {
   res.json({ recipes, total, page, limit });
 });
 router.post("/recommendations", async (req, res) => {
-  const { ingredients } = z
+  const { ingredients, overrides } = z
     .strictObject({
+      overrides: settings.optional(),
       ingredients: z.array(z.string().trim().min(1).max(300)).min(1).max(20),
     })
     .parse(req.body);
@@ -61,7 +83,12 @@ router.post("/recommendations", async (req, res) => {
     User.findById(req.userId).select("settings").lean(),
   ]);
   res.json({
-    recommendations: rankRecipes(ingredients, items, 5, user?.settings),
+    recommendations: rankRecipes(
+      ingredients,
+      items,
+      4,
+      preferences({ ...user?.settings, ...overrides }),
+    ),
   });
 });
 function send(res, item) {
@@ -69,7 +96,12 @@ function send(res, item) {
   res.json({ recipe: item });
 }
 router.get("/:id", async (req, res) =>
-  send(res, await Recipe.findOne(scope(req)).select(publicFields).lean()),
+  send(
+    res,
+    await Recipe.findOne(scope(req))
+      .select(publicFields + " +share")
+      .lean(),
+  ),
 );
 router.patch("/:id", async (req, res) => {
   const update =

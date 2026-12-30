@@ -8,22 +8,13 @@ import {
   useNavigate,
   useLocation,
 } from "react-router-dom";
-import {
-  ChefHat,
-  ArrowRight,
-  Eye,
-  EyeOff,
-  LogOut,
-  BookOpen,
-  ShoppingBasket,
-  SlidersHorizontal,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LogOut } from "lucide-react";
 import "@fontsource/dm-sans/latin-400.css";
 import "@fontsource/dm-sans/latin-600.css";
 import "@fontsource/fraunces/latin-500.css";
 import "./index.css";
 import { api } from "./api";
+const Info = lazy(() => import("./Info"));
 const Kitchen = lazy(() => import("./Kitchen"));
 class Boundary extends Component {
   state = { failed: false };
@@ -40,23 +31,28 @@ class Boundary extends Component {
     );
   }
 }
+function Brand() {
+  return (
+    <Link to="/" className="brand">
+      <img src="/genie.svg" alt="" />
+      Recipe Genie
+    </Link>
+  );
+}
 function Landing({ user, draft, setDraft }) {
   const nav = useNavigate();
   return (
-    <main>
+    <main className="landing">
       <section className="hero">
-        <div>
-          <small>From pantry to plate</small>
+        <div className="intro">
           <h1>
-            Good food,
+            What’s in
             <br />
-            <em>already</em> in
-            <br />
-            your kitchen.
+            your <em>fridge?</em>
           </h1>
           <p>
-            Turn what you have into a recipe that fits your taste, your time and
-            your table.
+            Tell us what you have. Get a recipe that fits your taste, your time
+            and the people at your table.
           </p>
           <form
             onSubmit={(e) => {
@@ -65,51 +61,46 @@ function Landing({ user, draft, setDraft }) {
             }}
           >
             <label>
-              What’s in your kitchen?
+              Start with a few ingredients
               <input
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
                 maxLength={300}
-                placeholder="Tomatoes, pasta, basil…"
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Eggs, tomatoes, garlic…"
               />
             </label>
             <button>
-              Start cooking <ArrowRight />
+              Create my recipe <ArrowRight />
             </button>
           </form>
         </div>
         <figure>
           <img
-            src="/pasta.webp"
-            alt="A freshly prepared pasta dish"
+            src="/dishes/eggs.webp"
             fetchPriority="high"
+            alt="Skillet eggs in a rich tomato sauce with toast"
           />
+          <figcaption>Skillet eggs with tomatoes</figcaption>
+          <img className="tomato" src="/tomato.svg" alt="" />
         </figure>
       </section>
-      <section className="features">
-        {[
-          [
-            Sparkles,
-            "Cook with what’s left",
-            "Start with a handful of ingredients and get step-by-step instructions.",
-          ],
-          [
-            BookOpen,
-            "Keep your favourites",
-            "Build a personal cookbook and find the dishes closest to your pantry.",
-          ],
-          [
-            ShoppingBasket,
-            "Plan the week",
-            "Choose a day for dinner and add missing ingredients to one list.",
-          ],
-        ].map(([Icon, title, copy]) => (
-          <article key={title}>
-            <Icon />
-            <h3>{title}</h3>
-            <p>{copy}</p>
-          </article>
-        ))}
+      <section className="example reveal">
+        <div>
+          <img className="portrait" src="/genie.svg" alt="" />
+          <h2>Meet Genie.</h2>
+          <p>
+            Your cooking companion knows the recipe you’re reading. Ask about a
+            step, a swap or a different way to cook it.
+          </p>
+        </div>
+        <div className="sample">
+          <b>Eggs + tomatoes + garlic → Skillet eggs</b>
+          <blockquote>“How do I keep the yolks soft?”</blockquote>
+          <p>
+            Make a shallow well for each egg. Cover the pan, then check often.
+            Take it off the heat when the whites set and the yolks still wobble.
+          </p>
+        </div>
       </section>
     </main>
   );
@@ -138,9 +129,8 @@ function Auth({ signup, setUser }) {
   }
   return (
     <main className="auth">
-      <img src="/pasta.webp" alt="" />
+      <img src={signup ? "/salad.webp" : "/dishes/hero.webp"} alt="" />
       <form onSubmit={submit}>
-        <small>Your personal cookbook</small>
         <h2>{signup ? "Create an account" : "Welcome back"}</h2>
         <label>
           Username
@@ -187,28 +177,44 @@ function Auth({ signup, setUser }) {
     </main>
   );
 }
+
 export default function App() {
   const [user, setUser] = useState(),
     [draft, setDraft] = useState(""),
     [toast, notify] = useState(""),
     [error, fail] = useState(false);
   const { pathname } = useLocation();
+  const nav = useNavigate();
+  useEffect(() => {
+    const title =
+      {
+        "/": "Cook with what you have",
+        "/about": "About",
+        "/contact": "Contact",
+        "/app": "Create Recipe",
+        "/recipes": "Saved Recipes",
+        "/profile": "Profile",
+        "/login": "Log in",
+        "/signup": "Sign up",
+      }[pathname] || "Shared recipe";
+    document.title = title + " · Recipe Genie";
+    document.querySelector('meta[name="description"]').content =
+      title +
+      " | Turn ingredients into personal recipes and ask Genie as you cook.";
+    window.scrollTo(0, 0);
+  }, [pathname]);
   useEffect(() => {
     const c = new AbortController();
     function expired() {
       setUser(null);
       setDraft("");
-      if (
-        location.pathname !== "/" &&
-        !["/login", "/signup"].includes(location.pathname)
-      )
-        notify("Sign in to continue");
+      notify("Please sign in again.");
     }
     window.addEventListener("expired", expired);
-    api("auth/me", "GET", undefined, c.signal)
+    api("auth/me?optional=1", "GET", undefined, c.signal)
       .then((r) => setUser(r.user))
       .catch((e) => {
-        if (e.name !== "AbortError" && e.status !== 401) fail(true);
+        if (!c.signal.aborted && e.status !== 401) fail(true);
       });
     return () => {
       c.abort();
@@ -217,8 +223,8 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (toast) {
-      const id = setTimeout(() => notify(""), 4000);
-      return () => clearTimeout(id);
+      const timer = setTimeout(() => notify(""), 3600);
+      return () => clearTimeout(timer);
     }
   }, [toast]);
   async function logout() {
@@ -226,6 +232,7 @@ export default function App() {
       await api("auth/logout", "POST");
       setUser(null);
       setDraft("");
+      nav("/login");
     } catch (e) {
       notify(e.message);
     }
@@ -235,37 +242,32 @@ export default function App() {
   if (error)
     return (
       <main>
-        Unable to check your session. <a href="/">Try again</a>
+        We couldn’t open your cookbook. <a href="/">Try again</a>
       </main>
     );
   return (
     <Boundary>
       <header>
         <div className="bar">
-          <Link to="/" className="brand">
-            <ChefHat />
-            Recipe Genie
-          </Link>
-          <nav>
+          <Brand />
+          <nav aria-label="Main">
             {user ? (
               <>
-                {[
-                  ["/app", "Create", Sparkles],
-                  ["/recipes", "Library", BookOpen],
-                  ["/plan", "Plan", ShoppingBasket],
-                  ["/profile", "Profile", SlidersHorizontal],
-                ].map(([url, name, Icon]) => (
-                  <NavLink key={url} to={url}>
-                    <Icon />
-                    {name}
-                  </NavLink>
-                ))}
-                <button aria-label="Log out" className="soft" onClick={logout}>
+                <NavLink to="/app">Create Recipe</NavLink>
+                <NavLink to="/recipes">Saved Recipes</NavLink>
+                <NavLink to="/profile">Profile</NavLink>
+                <button aria-label="Log out" className="plain" onClick={logout}>
                   <LogOut />
                 </button>
               </>
             ) : (
               <>
+                <NavLink className="wide" to="/about">
+                  About
+                </NavLink>
+                <NavLink className="wide" to="/contact">
+                  Contact
+                </NavLink>
                 <Link to="/login">Log in</Link>
                 <Link className="btn" to="/signup">
                   Sign up
@@ -283,7 +285,9 @@ export default function App() {
               key={path}
               path={"/" + path}
               element={
-                user ? (
+                user === undefined ? (
+                  loading
+                ) : user ? (
                   <Navigate to="/app" replace />
                 ) : (
                   <Auth
@@ -295,18 +299,9 @@ export default function App() {
               }
             />
           ))}
-          <Route path="/about" element={<Landing {...props} />} />
-          <Route
-            path="/contact"
-            element={
-              <main>
-                <h2>Contact</h2>
-                <a href="https://github.com/Ishanx22/RecipeApp/issues">
-                  Report an issue on GitHub
-                </a>
-              </main>
-            }
-          />
+          <Route path="/about" element={<Info page="about" />} />
+          <Route path="/contact" element={<Info page="contact" />} />
+          <Route path="/share/:token" element={<Info page="share" />} />
           <Route
             path="*"
             element={
@@ -322,8 +317,10 @@ export default function App() {
         </Routes>
       </Suspense>
       <footer>
-        Recipe Genie <Link to="/about">About</Link>
+        <Brand />
+        <Link to="/about">About</Link>
         <Link to="/contact">Contact</Link>
+        <a href="https://github.com/Ishanx22/RecipeApp">GitHub ↗</a>
       </footer>
       <div className={toast ? "toast" : ""} role="status">
         {toast}

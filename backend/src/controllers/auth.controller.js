@@ -1,3 +1,4 @@
+import { preferences } from "../schemas/recipe.js";
 import bcrypt from "bcrypt";
 import { User } from "../models/user.model.js";
 import { registerSchema, loginSchema } from "../schemas/auth.schema.js";
@@ -8,7 +9,7 @@ const dummyHash = await bcrypt.hash("dummy-authentication-password", 12);
 function publicUser(user) {
   return {
     id: String(user._id),
-    settings: user.settings ?? {},
+    settings: preferences(user.settings),
     username: user.username,
   };
 }
@@ -62,7 +63,7 @@ export async function login(req, res) {
 }
 
 export async function me(req, res) {
-  const user = await User.findById(req.userId);
+  const user = await User.findById(req.userId).select("username settings");
 
   if (!user) {
     return res.status(401).json({ error: "Account unavailable" });

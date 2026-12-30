@@ -1,303 +1,156 @@
-import { useEffect, useRef, useState } from "react";
-import { useLocation, Link, Navigate } from "react-router-dom";
+import { useState, useEffect, useRef } from "react";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import {
-  Heart,
-  Trash2,
-  Printer,
-  Copy,
-  X,
   Plus,
-  Sparkles,
+  X,
+  ArrowRight,
+  Heart,
+  SlidersHorizontal,
+  Search,
   Clock,
-  ShoppingBasket,
-  CalendarPlus,
 } from "lucide-react";
-import { api, scale, split } from "./api";
-const diets = ["Any", "Vegetarian", "Vegan"];
-const options = {
-  diet: diets,
-  cuisine: [
-    "Any",
-    "Indian",
-    "Italian",
-    "Mexican",
-    "Thai",
-    "Chinese",
-    "Mediterranean",
-    "Japanese",
-    "American",
-  ],
-  difficulty: ["Any", "Easy", "Intermediate", "Advanced"],
-};
-const numbers = {
-  minutes: ["Time limit (min)", 720, 30],
-  servings: ["Servings", 24, 2],
-  calories: ["Max kcal / person", 5000],
-  protein: ["Min protein (g) / person", 500],
-};
-function Preferences({ settings: s }) {
-  return (
-    <div className="fields">
-      {Object.entries(options).map(([key, values]) => (
-        <label key={key}>
-          {key}
-          <select name={key} defaultValue={s[key]}>
-            {values.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-      ))}
-      {Object.entries(numbers).map(([key, [name, max, d]]) => (
-        <label key={key}>
-          {name}
-          <input
-            type="number"
-            min="1"
-            max={max}
-            name={key}
-            required={!!d}
-            defaultValue={s[key] || d}
-            placeholder="Optional"
-          />
-        </label>
-      ))}
-      <label>
-        Exclude
-        <input
-          name="exclude"
-          defaultValue={s.exclude?.join(", ")}
-          placeholder="Peanuts, milk"
-        />
-      </label>
-    </div>
-  );
-}
-function preferences(form) {
-  const data = Object.fromEntries(new FormData(form));
-  for (const key in numbers)
-    if (data[key]) data[key] = Number(data[key]);
-    else delete data[key];
-  data.exclude = split(data.exclude);
-  return data;
-}
-function Create({ draft, setDraft, s, run, save, open, busy, ...props }) {
-  const [items, set] = useState(() => (draft ? split(draft) : s.pantry || [])),
-    [input, type] = useState(""),
-    [snapshot, match] = useState();
-  const matches =
-    snapshot?.version === props.version ? snapshot?.rows : undefined;
-  const current = split([...items, input].join(","));
-  function change(next) {
-    set(next);
-    type("");
-    setDraft(next.join(", "));
-    match(undefined);
+import { api, split } from "./api";
+import Genie from "./Genie";
+import Detail, { Modal } from "./Detail";
+import { Preferences, Profile, Select } from "./Preferences";
+import {
+  defaults,
+  parsePreferences,
+  diets,
+  cuisines,
+  levels,
+} from "./preferenceData";
+
+function Ingredients({ list, change, value, type }) {
+  function drop(e, item) {
+    const remove = () => change((prev) => prev.filter((v) => v !== item));
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return remove();
+    const target = e.currentTarget;
+    target.classList.add("leaving");
+    setTimeout(remove, 150);
   }
-  function submit(e) {
-    e.preventDefault();
-    const data = preferences(e.currentTarget);
-    change(current);
-    run(async () =>
-      open(
-        (await api("generate", "POST", { ...data, ingredients: current }))
-          .recipe,
-      ),
-    );
+  function add() {
+    change((prev) => split([...prev, value].join(",")));
+    type("");
   }
   return (
     <>
-      <small>Recipe studio</small>
-      <h2>What’s on hand?</h2>
-      <div className="workspace">
-        <form className="panel" onSubmit={submit}>
-          <label>
-            Ingredients · up to 20
-            <input
-              value={input}
-              maxLength={300}
-              onChange={(e) => {
-                type(e.target.value);
-                match(undefined);
-              }}
-              onKeyDown={(e) => {
-                if (["Enter", ","].includes(e.key)) {
-                  e.preventDefault();
-                  change(current);
-                }
-              }}
-              placeholder="Type an ingredient and press Enter"
-            />
-          </label>
-          <div className="row">
+      <label htmlFor="ingredient">Available ingredients</label>
+      <div className="ingredient-box">
+        {list.map((item) => (
+          <button
+            key={item}
+            type="button"
+            className="chip"
+            onClick={(e) => drop(e, item)}
+            aria-label={"Remove " + item}
+          >
+            {item}
+            <X />
+          </button>
+        ))}
+        <input
+          id="ingredient"
+          maxLength={400}
+          placeholder={
+            list.length ? "Add more…" : "Type ingredients, separated by commas"
+          }
+          value={value}
+          onChange={(e) => type(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === ",") {
+              e.preventDefault();
+              add();
+            }
+          }}
+        />
+        <button
+          type="button"
+          aria-label="Add ingredients"
+          disabled={!value.trim()}
+          onClick={add}
+        >
+          <Plus />
+        </button>
+      </div>
+      <div className="quick">
+        <span>Quick add</span>
+        {["Tomato", "Rice", "Garlic", "Potato", "Spinach", "Pasta"]
+          .filter((x) => !list.includes(x.toLowerCase()))
+          .map((x) => (
             <button
-              className="soft"
-              disabled={!input.trim()}
+              className="plain"
               type="button"
-              onClick={() => change(current)}
+              key={x}
+              onClick={() => change((prev) => [...prev, x.toLowerCase()])}
             >
               <Plus />
-              Add
+              {x}
             </button>
-            {items.map((v) => (
-              <button
-                type="button"
-                className="chip"
-                key={v}
-                onClick={() => change(items.filter((x) => x !== v))}
-              >
-                {v}
-                <X />
-              </button>
-            ))}
-          </div>
-          <div className="row">
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                change(current);
-                run(() => save({ pantry: current }));
-              }}
-            >
-              Save pantry
-            </button>
-            <button
-              type="button"
-              className="link"
-              onClick={() => change(s.pantry || [])}
-            >
-              Load pantry
-            </button>
-            <button type="button" className="link" onClick={() => change([])}>
-              Clear
-            </button>
-          </div>
-          <hr />
-          <Preferences settings={s} />
-          <p>
-            AI can make mistakes. Check ingredients, allergens and cooking
-            instructions before use.
-          </p>
-          <button disabled={!current.length || current.length > 20}>
-            <Sparkles />
-            {busy ? "Working…" : "Generate recipe"}
-          </button>
-        </form>
-        <aside>
-          <img src="/pasta.webp" loading="lazy" alt="" />
-          <h3>From your library</h3>
-          <p>
-            Rank your latest 100 recipes by pantry coverage, time and
-            preferences saved in your profile.
-          </p>
-          <button
-            className="soft"
-            disabled={!current.length || current.length > 20}
-            onClick={() =>
-              run(async () => {
-                change(current);
-                match({
-                  version: props.version,
-                  rows: (
-                    await api("recipes/recommendations", "POST", {
-                      ingredients: current,
-                    })
-                  ).recommendations,
-                });
-              })
-            }
-          >
-            Find matches
-          </button>
-          {matches?.length === 0 && (
-            <p>No matches yet. Save a recipe or try different ingredients.</p>
-          )}
-          {matches?.map((m) => (
-            <Card
-              key={m.recipe._id}
-              {...props}
-              run={run}
-              item={m.recipe}
-              result={m}
-            />
           ))}
-        </aside>
       </div>
     </>
   );
 }
-function Card({ item: r, result, detail, remove, favorite, shopping }) {
-  const m = result?.match;
+function Suggest({ ingredients, preferences, detail, version }) {
+  const [matches, set] = useState();
+  const body = JSON.stringify({ ingredients, overrides: preferences });
+  useEffect(() => {
+    const c = new AbortController();
+    const timer = setTimeout(
+      () =>
+        api("recipes/recommendations", "POST", JSON.parse(body), c.signal)
+          .then((r) => set({ body, rows: r.recommendations }))
+          .catch(() => {}),
+      550,
+    );
+    return () => {
+      clearTimeout(timer);
+      c.abort();
+    };
+  }, [body, version]);
+  if (matches?.body !== body || !matches.rows.length) return null;
   return (
-    <article className="panel card">
-      <div className="row">
-        <small>
-          {m
-            ? Math.round(m.score * 100) + "% match"
-            : r.cuisine && r.cuisine !== "Any"
-              ? r.cuisine
-              : "Saved recipe"}
-        </small>
-        <button
-          className="link"
-          aria-label="Favourite"
-          aria-pressed={!!r.favorite}
-          onClick={() => favorite(r)}
-        >
-          <Heart fill={r.favorite ? "currentColor" : "none"} />
-        </button>
-        <button className="link" aria-label="Delete" onClick={() => remove(r)}>
-          <Trash2 />
-        </button>
-      </div>
-      <h3>
-        <button className="title" onClick={() => detail(r)}>
-          {r.title}
-        </button>
-      </h3>
-      {r.minutes && (
-        <span>
-          <Clock /> {r.minutes} min ·{" "}
-        </span>
-      )}
-      {r.ingredients.length} ingredients
-      {m ? (
-        <>
-          <p>{result.reasons.join(" · ")}</p>Available · {m.matched.join(", ")}
-          {!!m.missing.length && (
-            <>
-              <p>Missing · {m.missing.join(", ")}</p>
-              {result.substitutions.map((v) => (
-                <p key={v}>{v}</p>
-              ))}
-              <button className="soft" onClick={() => shopping(m.missing)}>
-                Add missing items
-              </button>
-            </>
-          )}
-        </>
-      ) : (
-        <p>{r.ingredients.slice(0, 3).join(" · ")}</p>
-      )}
-    </article>
+    <section className="matches">
+      <h2>Already in your cookbook</h2>
+      {matches.rows
+        .slice(0, 3)
+        .map(({ recipe, match, reasons, substitutions }) => (
+          <div key={recipe._id}>
+            <button className="plain" onClick={() => detail(recipe)}>
+              {recipe.title}
+              <ArrowRight />
+            </button>
+            <p>
+              {Math.round(match.score * 100)}% match · {reasons.join(" · ")}
+            </p>
+            {!!match.missing.length && (
+              <p>Missing {match.missing.join(", ")}</p>
+            )}
+            {substitutions.slice(0, 1).map((x) => (
+              <p key={x}>{x}</p>
+            ))}
+          </div>
+        ))}
+    </section>
   );
 }
-function Library(props) {
+function Cookbook({ version, detail, run, refresh }) {
   const [q, search] = useState(""),
-    [sort, order] = useState("recent"),
-    [fav, filter] = useState(false),
-    [diet, choose] = useState("Any"),
     [page, go] = useState(1),
+    [fav, filter] = useState(false),
+    [options, update] = useState({}),
     [data, set] = useState(),
     [error, fail] = useState("");
   const params = new URLSearchParams({
     page,
-    sort,
     limit: 9,
-    diet,
     ...(q.trim() ? { q: q.trim() } : {}),
     ...(fav ? { favorite: true } : {}),
+    ...Object.fromEntries(
+      Object.entries(options).filter(([, v]) => v && v !== "Any"),
+    ),
   }).toString();
   useEffect(() => {
     const c = new AbortController();
@@ -318,44 +171,30 @@ function Library(props) {
       clearTimeout(timer);
       c.abort();
     };
-  }, [params, props.version, page]);
-  const reset = (fn) => (e) => {
+  }, [params, page, version]);
+  function apply(k, v) {
     go(1);
-    fn(e.target.value);
-  };
+    update({ ...options, [k]: v });
+  }
   return (
     <>
-      <small>My cookbook</small>
-      <h2>Saved recipes</h2>
-      <div className="fields">
-        <label>
-          Search by title
+      <div className="filters">
+        <label className="search">
+          <Search />
           <input
             type="search"
-            placeholder="Starts with…"
+            aria-label="Search by title"
+            placeholder="Search by title…"
             maxLength={80}
             value={q}
-            onChange={reset(search)}
+            onChange={(e) => {
+              go(1);
+              search(e.target.value);
+            }}
           />
         </label>
-        <label>
-          Sort
-          <select onChange={reset(order)}>
-            <option value="recent">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="title">Title A–Z</option>
-          </select>
-        </label>
-        <label>
-          Diet
-          <select onChange={reset(choose)}>
-            {diets.map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
-        </label>
         <button
-          className="soft"
+          className="outline"
           aria-pressed={fav}
           onClick={() => {
             filter(!fav);
@@ -365,413 +204,344 @@ function Library(props) {
           <Heart fill={fav ? "currentColor" : "none"} />
           Favourites
         </button>
+        <label className="sort">
+          Sort
+          <select
+            value={options.sort || "recent"}
+            onChange={(e) => apply("sort", e.target.value)}
+          >
+            <option value="recent">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="title">Title A–Z</option>
+          </select>
+        </label>
       </div>
+      <details className="options">
+        <summary>
+          <SlidersHorizontal /> Filters
+        </summary>
+        <div className="fields">
+          {[
+            ["diet", diets],
+            ["cuisine", cuisines],
+            ["difficulty", levels],
+          ].map(([k, values]) => (
+            <Select
+              key={k}
+              title={k}
+              values={values}
+              value={options[k] || "Any"}
+              onChange={(v) => apply(k, v)}
+            />
+          ))}
+          <label>
+            Ingredient
+            <input
+              maxLength={60}
+              placeholder="Garlic"
+              onChange={(e) => apply("ingredient", e.target.value.trim())}
+            />
+          </label>
+          <label>
+            Max time
+            <select onChange={(e) => apply("minutes", e.target.value)}>
+              <option value="">Any time</option>
+              {[15, 30, 45, 60, 90].map((x) => (
+                <option key={x} value={x}>
+                  {x} min
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </details>
       {error ? (
         <p role="alert">{error}</p>
       ) : data?.params !== params ? (
         <div className="skeleton" />
       ) : !data.total ? (
-        <p>
-          No recipes here yet. Adjust the filters or{" "}
-          <Link to="/app">create a recipe</Link>.
-        </p>
+        <section className="empty">
+          <img src="/tomato.svg" alt="" />
+          <h2>
+            {q || fav || Object.keys(options).length
+              ? "Nothing matches yet"
+              : "Your first page is waiting."}
+          </h2>
+          <p>Save a recipe you’d cook again and it’ll appear here.</p>
+          <Link to="/app">Create Recipe →</Link>
+        </section>
       ) : (
         <>
-          <div className="grid">
+          <div className="shelf">
             {data.recipes.map((r) => (
-              <Card key={r._id} item={r} {...props} />
-            ))}
-          </div>
-          <div className="row">
-            <button disabled={page === 1} onClick={() => go(page - 1)}>
-              Previous
-            </button>
-            {page} / {Math.ceil(data.total / 9)}
-            <button
-              disabled={page * 9 >= data.total}
-              onClick={() => go(page + 1)}
-            >
-              Next
-            </button>
-          </div>
-        </>
-      )}
-    </>
-  );
-}
-function Modal({ children, close }) {
-  const ref = useRef();
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog ref={ref} aria-label="Recipe" onCancel={close}>
-      <button className="soft close" aria-label="Close" onClick={close}>
-        <X />
-      </button>
-      {children}
-    </dialog>
-  );
-}
-function Detail({ item: r, run, open, notify, shopping, save, s, refresh }) {
-  const [editing, edit] = useState(false),
-    [count, set] = useState(r.servings || 1);
-  const ingredients = r.ingredients.map((x) =>
-    scale(x, count / (r.servings || 1)),
-  );
-  async function persist(body) {
-    const { recipe } = await api(
-      r._id ? "recipes/" + r._id : "recipes",
-      r._id ? "PATCH" : "POST",
-      body,
-    );
-    open(recipe);
-    edit(false);
-    refresh();
-    notify("Saved to library");
-  }
-  if (editing)
-    return (
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const data = new FormData(e.target);
-          const body = Object.fromEntries(
-            ["minutes", "servings", "cuisine", "difficulty"]
-              .filter((x) => r[x])
-              .map((x) => [x, r[x]]),
-          );
-          body.title = data.get("title");
-          for (const k of ["ingredients", "instructions"])
-            body[k] = data
-              .get(k)
-              .split("\n")
-              .map((v) => v.trim())
-              .filter(Boolean);
-          // Preserve estimates and dietary labels only for unchanged ingredients.
-          if (JSON.stringify(body.ingredients) === JSON.stringify(r.ingredients)) {
-            for (const key of ["diet", "calories", "protein"]) {
-              if (r[key] !== undefined) body[key] = r[key];
-            }
-          }
-          if (r._id) run(() => persist(body));
-          else {
-            open(body);
-            edit(false);
-          }
-        }}
-      >
-        <h3>Edit recipe</h3>
-        <label>
-          Title
-          <input name="title" required maxLength={200} defaultValue={r.title} />
-        </label>
-        {["ingredients", "instructions"].map((k) => (
-          <label key={k}>
-            {k} · one per line
-            <textarea
-              name={k}
-              rows="6"
-              required
-              defaultValue={r[k].join("\n")}
-            />
-          </label>
-        ))}
-        <button>Save changes</button>{" "}
-        <button className="soft" type="button" onClick={() => edit(false)}>
-          Cancel
-        </button>
-      </form>
-    );
-  return (
-    <>
-      <small>
-        {r.minutes ? r.minutes + " minutes" : "Recipe"} ·{" "}
-        {r.difficulty || "Home cooking"}
-      </small>
-      <h2>{r.title}</h2>
-      <div className="row tools">
-        {!r._id && (
-          <button onClick={() => run(() => persist(r))}>Save recipe</button>
-        )}
-        <button className="soft" onClick={() => edit(true)}>
-          Edit
-        </button>
-        <button
-          className="soft"
-          onClick={() =>
-            run(async () => {
-              await navigator.clipboard.writeText(
-                [r.title, ...ingredients, ...r.instructions].join("\n"),
-              );
-              notify("Recipe copied");
-            })
-          }
-        >
-          <Copy />
-          Copy
-        </button>
-        <button className="soft" onClick={() => window.print()}>
-          <Printer />
-          Print
-        </button>
-      </div>
-      {(r.calories || r.protein) && (
-        <p>
-          AI estimate per serving · {r.calories && r.calories + " kcal "}{" "}
-          {r.protein && r.protein + " g protein"}
-        </p>
-      )}
-      <p>Verify allergens and cooking instructions independently.</p>
-      {r.servings && (
-        <label>
-          Servings · scales leading quantities only
-          <select value={count} onChange={(e) => set(+e.target.value)}>
-            {Array.from({ length: 24 }, (_, i) => (
-              <option key={i}>{i + 1}</option>
-            ))}
-          </select>
-        </label>
-      )}
-      <h3>Ingredients</h3>
-      <ul>
-        {ingredients.map((v, i) => (
-          <li key={i}>{v}</li>
-        ))}
-      </ul>
-      <button className="soft" onClick={() => shopping(ingredients)}>
-        <ShoppingBasket />
-        Add to shopping list
-      </button>
-      <h3>Method</h3>
-      <ol>
-        {r.instructions.map((v, i) => (
-          <li key={i}>{v}</li>
-        ))}
-      </ol>
-      {r._id && (
-        <>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const action = e.target.elements.action.value;
-              run(async () =>
-                open(
-                  (
-                    await api("generate/" + r._id, "POST", {
-                      action,
-                      ...(action === "Resize" ? { servings: count } : {}),
-                    })
-                  ).recipe,
-                ),
-              );
-            }}
-          >
-            <label>
-              Adapt with AI
-              <select name="action">
-                {[
-                  "Higher protein",
-                  "Vegetarian",
-                  "Vegan",
-                  "Quicker",
-                  "Budget friendly",
-                  ...(r.servings ? ["Resize"] : []),
-                ].map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            </label>
-            <button>
-              <Sparkles />
-              Create variation
-            </button>
-          </form>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const day = e.target.elements.day.value;
-              run(() =>
-                save({ plan: [...(s.plan || []), { day, title: r.title }] }),
-              );
-            }}
-          >
-            <label>
-              Meal date
-              <input type="date" name="day" required />
-            </label>
-            <button>
-              <CalendarPlus />
-              Add to plan
-            </button>
-          </form>
-        </>
-      )}
-    </>
-  );
-}
-function Plan({ s, run, save }) {
-  return (
-    <>
-      <small>Kitchen organiser</small>
-      <h2>Plan & shop</h2>
-      <div className="grid">
-        {["plan", "shopping"].map((key) => {
-          const items = s[key] || [];
-          return (
-            <section className="panel" key={key}>
-              <h3>{key === "plan" ? "Upcoming meals" : "Shopping list"}</h3>
-              {!items.length && (
-                <p>
-                  Add meals and ingredients from a{" "}
-                  <Link to="/recipes">saved recipe</Link>.
+              <article key={r._id}>
+                <span className="folio">
+                  {r.cuisine && r.cuisine !== "Any" ? r.cuisine + " · " : ""}
+                  {r.ingredients.length}{" "}
+                  {r.ingredients.length === 1 ? "ingredient" : "ingredients"}
+                </span>
+                <h2>
+                  <button className="plain" onClick={() => detail(r)}>
+                    {r.title}
+                  </button>
+                </h2>
+                <p className="preview">
+                  {r.ingredients.slice(0, 3).join(" · ")}
+                  {r.ingredients.length > 3 ? " …" : ""}
                 </p>
-              )}
-              {items
-                .map((v, i) => ({ v, i }))
-                .sort((a, b) => a.v.day?.localeCompare(b.v.day) || 0)
-                .map(({ v, i }) => (
-                  <label key={i} className="check">
-                    <input
-                      type="checkbox"
-                      checked={false}
-                      onChange={() =>
-                        run(() =>
-                          save({ [key]: items.filter((_, j) => i !== j) }),
-                        )
-                      }
-                    />
-                    {v.day ? v.day + " · " + v.title : v}
-                  </label>
-                ))}
-              {key === "shopping" && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const f = e.target;
+                <p className="card-meta">
+                  {r.minutes && (
+                    <>
+                      <Clock /> <span>{r.minutes} min</span>
+                    </>
+                  )}
+                  {r.diet && r.diet !== "Any" ? (
+                    <span>{r.diet}</span>
+                  ) : r.servings ? (
+                    <span>{r.servings} servings</span>
+                  ) : null}
+                </p>
+                <button
+                  className="heart"
+                  aria-label={"Favourite " + r.title}
+                  aria-pressed={!!r.favorite}
+                  onClick={() =>
                     run(async () => {
-                      await save({
-                        shopping: [...items, f.elements.item.value.trim()],
+                      await api("recipes/" + r._id, "PATCH", {
+                        favorite: !r.favorite,
                       });
-                      f.reset();
-                    });
-                  }}
+                      refresh();
+                    })
+                  }
                 >
-                  <label>
-                    Add an item
-                    <input name="item" required maxLength={300} />
-                  </label>
-                  <button>Add</button>
-                </form>
-              )}
-            </section>
-          );
-        })}
-      </div>
+                  <Heart fill={r.favorite ? "currentColor" : "none"} />
+                </button>
+              </article>
+            ))}
+          </div>
+          {data.total > 9 && (
+            <div className="row">
+              <button disabled={page === 1} onClick={() => go(page - 1)}>
+                Previous
+              </button>
+              {page} / {Math.ceil(data.total / 9)}
+              <button
+                disabled={page * 9 >= data.total}
+                onClick={() => go(page + 1)}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </>
   );
 }
 export default function Kitchen(props) {
-  const { user, setUser, notify } = props,
-    s = user.settings || {};
-  const { pathname } = useLocation();
-  const [busy, set] = useState(false),
-    [item, open] = useState(),
+  const { user, notify, draft, setDraft } = props;
+  const { pathname: path } = useLocation();
+  const [values, set] = useState(() => defaults(user.settings)),
+    [list, change] = useState(() => split(draft)),
+    [value, type] = useState(""),
+    [busy, wait] = useState(false),
+    [stack, show] = useState([]),
     [deleting, remove] = useState(),
-    [version, bump] = useState(0);
-  const refresh = () => bump((n) => n + 1);
+    [chat, ask] = useState(false),
+    [version, bump] = useState(0),
+    [generating, loading] = useState(false),
+    [error, fail] = useState("");
+  const controller = useRef();
+  const item = stack.at(-1);
+  const refresh = () => bump((v) => v + 1);
+  const preferences = parsePreferences(values);
+  const ingredients = split([...list, value].join(","));
+  const invalid =
+    ingredients.length > 20
+      ? "Use up to 20 ingredients."
+      : ingredients.some(
+            (x) =>
+              x.length > 100 ||
+              x.split(/\s+/).length > 8 ||
+              !/[\p{L}]/u.test(x) ||
+              !/^[\p{L}\p{M}\d½¼¾./' -]+$/u.test(x),
+          )
+        ? "Use short ingredient names without special symbols."
+        : "";
+  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (path === "/app") setDraft(list.join(", "));
+  }, [list, path, setDraft]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    if (item) document.title = item.title + " · Recipe Genie";
+    else if (path !== "/profile")
+      document.title =
+        (path === "/recipes" ? "Saved Recipes" : "Create Recipe") +
+        " · Recipe Genie";
+  }, [item, path]);
   async function run(fn) {
     if (busy) return;
-    set(true);
+    wait(true);
+    fail("");
     try {
       await fn();
     } catch (e) {
-      notify(e.message);
+      const msg =
+        e.name === "AbortError"
+          ? "Recipe cancelled. You can try again."
+          : e.message;
+      fail(msg);
+      notify(msg);
     } finally {
-      set(false);
+      wait(false);
     }
   }
-  async function save(body) {
-    setUser((await api("auth/me", "PATCH", body)).user);
-    notify("Changes saved");
+  function generate(route, body) {
+    run(async () => {
+      const c = new AbortController();
+      controller.current = c;
+      loading(true);
+      try {
+        const result = await api(route, "POST", body, c.signal);
+        show((prev) => [...prev, result.recipe]);
+      } finally {
+        loading(false);
+      }
+    });
+  }
+  function detail(row) {
+    run(async () => {
+      const { recipe } = await api("recipes/" + row._id);
+      show([recipe]);
+    });
+  }
+  function back() {
+    fail("");
+    show((prev) => prev.slice(0, -1));
+  }
+  function launch() {
+    ask(true);
   }
   const shared = {
     ...props,
-    s,
     busy,
     run,
-    save,
-    open,
     version,
-    remove,
     refresh,
-    shopping: (items) =>
-      run(() =>
-        save({ shopping: [...new Set([...(s.shopping || []), ...items])] }),
-      ),
-    detail: (r) =>
-      run(async () => open((await api("recipes/" + r._id)).recipe)),
-    favorite: (r) =>
-      run(async () => {
-        await api("recipes/" + r._id, "PATCH", { favorite: !r.favorite });
-        refresh();
-        notify("Favourites updated");
-      }),
+    detail,
+    generate,
+    preferences,
+    remove,
+    back,
+    open: (r) => show((prev) => [...prev.slice(0, -1), r]),
   };
+  if (!["/app", "/recipes", "/profile"].includes(path))
+    return <Navigate to="/app" replace />;
   return (
     <main>
-      <fieldset disabled={busy}>
-        {pathname === "/app" ? (
-          <Create {...shared} />
-        ) : pathname === "/recipes" ? (
-          <Library {...shared} />
-        ) : pathname === "/plan" ? (
-          <Plan {...shared} />
-        ) : pathname === "/profile" ? (
-          <form
-            className="panel"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const data = preferences(e.target);
-              data.calories ??= null;
-              data.protein ??= null;
-              run(() => save(data));
-            }}
-          >
-            <small>{user.username}</small>
-            <h2>Cooking preferences</h2>
-            <Preferences settings={s} />
-            <button>Save preferences</button>
-          </form>
-        ) : (
-          <Navigate to="/app" replace />
-        )}
-      </fieldset>
-      {item && (
-        <Modal close={() => open(null)}>
-          <fieldset disabled={busy}>
-            <Detail key={item._id || "draft"} item={item} {...shared} />
-          </fieldset>
-          {busy && <p role="status">Working…</p>}
-          {props.toast && (
-            <div role="status" className="toast">
-              {props.toast}
+      <div hidden={!!item}>
+        {path === "/app" ? (
+          <section className="studio">
+            <div>
+              <h1>What are we cooking?</h1>
+              <p>Start with what you have. Even two ingredients are enough.</p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!ingredients.length || invalid) return;
+                  change(ingredients);
+                  type("");
+                  generate("generate", { ingredients, ...preferences });
+                }}
+              >
+                <Ingredients {...{ list, change, value, type }} />
+                {invalid && <p role="alert">{invalid}</p>}
+                <Preferences data={values} set={set} />
+                <button
+                  className="primary"
+                  disabled={busy || !ingredients.length || !!invalid}
+                >
+                  Generate Recipe <ArrowRight />
+                </button>
+              </form>
+              {ingredients.length > 0 && !invalid && !item && (
+                <Suggest {...{ ingredients, preferences, detail, version }} />
+              )}
             </div>
-          )}
+            <aside>
+              <img
+                className="studio-photo"
+                src="/bowl.webp"
+                alt="Grain bowl with tomatoes and green beans"
+              />
+              <div>
+                <img className="portrait" src="/genie.svg" alt="" />
+                <h2>Stuck for ideas?</h2>
+                <p>
+                  Ask what goes together, how to use leftovers or what to swap.
+                </p>
+                <button onClick={launch}>
+                  Ask Genie <ArrowRight />
+                </button>
+              </div>
+            </aside>
+          </section>
+        ) : (
+          <>
+            <div className="section-title">
+              <h1>{path === "/recipes" ? "Saved Recipes" : "My profile"}</h1>
+              <button className="ask" onClick={launch}>
+                <img src="/genie.svg" alt="" /> Ask Genie
+              </button>
+            </div>
+            {path === "/recipes" ? (
+              <Cookbook {...shared} />
+            ) : (
+              <Profile {...props} />
+            )}
+          </>
+        )}
+      </div>
+      {item && (
+        <Detail
+          key={stack.length + ":" + (item._id || item.title)}
+          {...shared}
+          item={item}
+        />
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {generating && (
+        <div className="loader" role="status">
+          <img src="/genie.svg" alt="" />
+          Preparing your recipe…
+          <button onClick={() => controller.current.abort()}>Cancel</button>
+        </div>
+      )}
+      {chat && (
+        <Modal close={() => ask(false)}>
+          <Genie
+            ingredients={ingredients}
+            preferences={preferences}
+            close={() => ask(false)}
+          />
         </Modal>
       )}
       {deleting && (
         <Modal close={() => remove(null)}>
-          <h3>Delete {deleting.title}?</h3>
-          <p>This removes it from your library permanently.</p>
+          <h2>Delete {deleting.title}?</h2>
+          <p>This also turns off any shared link.</p>
           <button
             disabled={busy}
             onClick={() =>
               run(async () => {
                 await api("recipes/" + deleting._id, "DELETE");
                 remove(null);
+                show([]);
                 refresh();
                 notify("Recipe deleted");
               })
@@ -779,14 +549,9 @@ export default function Kitchen(props) {
           >
             Confirm deletion
           </button>{" "}
-          <button className="soft" onClick={() => remove(null)}>
+          <button className="plain" onClick={() => remove(null)}>
             Cancel
           </button>
-          {props.toast && (
-            <div role="status" className="toast">
-              {props.toast}
-            </div>
-          )}
         </Modal>
       )}
     </main>

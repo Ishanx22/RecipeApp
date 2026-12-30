@@ -7,6 +7,7 @@ const recipeSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+    share: { type: String, unique: true, sparse: true, select: false },
     search: String,
     fingerprint: String,
     favorite: { type: Boolean, default: false },

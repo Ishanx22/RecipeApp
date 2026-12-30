@@ -1,3 +1,4 @@
+import { allowed, conflicts } from "./diet.js";
 const aliases = new Map(
   Object.entries({
     egg: "eggs",
@@ -57,6 +58,11 @@ const swaps = new Map(
     tomato: "Canned tomatoes add acidity to cooked sauces.",
   }),
 );
+export function substitutions(ingredients, prefs) {
+  return [...unique(ingredients)]
+    .filter((x) => swaps.has(x) && !conflicts([swaps.get(x)], prefs))
+    .map((x) => x + " → " + swaps.get(x));
+}
 export function rankRecipes(available, recipes, limit = 5, prefs = {}) {
   const have = unique(available),
     excluded = unique(prefs.exclude ?? []);
@@ -68,13 +74,7 @@ export function rankRecipes(available, recipes, limit = 5, prefs = {}) {
       match.missing.concat(match.matched).some((x) => excluded.has(x))
     )
       continue;
-    if (
-      prefs.diet &&
-      prefs.diet !== "Any" &&
-      recipe.diet !== prefs.diet &&
-      !(prefs.diet === "Vegetarian" && recipe.diet === "Vegan")
-    )
-      continue;
+    if (!allowed(recipe, prefs)) continue;
     const reasons = [
       match.matched.length + " on hand",
       match.missing.length + " missing",
@@ -97,7 +97,7 @@ export function rankRecipes(available, recipes, limit = 5, prefs = {}) {
       reasons.push("Within time budget");
     }
     const swapsForMissing = match.missing
-      .filter((x) => swaps.has(x))
+      .filter((x) => swaps.has(x) && !conflicts([swaps.get(x)], prefs))
       .map((x) => x + " → " + swaps.get(x));
     candidates.push({
       recipe,

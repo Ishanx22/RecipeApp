@@ -3,7 +3,7 @@ services:
     name: recipe-genie
     runtime: docker
     plan: free
-    branch: feature/recipe-genie-v2
+    branch: main
     autoDeployTrigger: "off"
     dockerfilePath: ./Dockerfile.backend
     healthCheckPath: /health/ready
