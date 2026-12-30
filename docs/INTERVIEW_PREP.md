@@ -6,13 +6,13 @@ I built a recipe assistant where users can generate meals or find what they can 
 
 ## Two minutes
 
-Recipe Genie starts with a practical question. What can I cook with what I have? The React client collects ingredients, dietary preferences, time and servings. Express validates these fields and derives ownership from an HttpOnly JWT. MongoDB stores each recipe as a document, so ingredients and instructions can be retrieved together. Profile settings include dietary constraints, protein choices and cooking defaults.
+Recipe Genie starts with a practical question. What can I cook with what I have? The React client collects ingredients, dietary preferences, time and servings. Express validates these fields and derives ownership from an HttpOnly JWT. MongoDB stores each recipe as a document, so ingredients and instructions can be retrieved together. The production Docker container serves the browser and API on Render. MongoDB Atlas holds durable records and Render Key Value runs Valkey for Redis-compatible caching. Profile settings include dietary constraints, protein choices and cooking defaults.
 
 There are two paths. For saved meals, the backend loads up to 100 recent recipes, normalizes quantities and aliases and compares ingredient sets. It filters incompatible labels and exclusions, then combines coverage, missing items, time, cuisine and favourites. The UI separates ingredient coverage from ranking reasons.
 
 For a new meal, the server constructs a prompt and checks an account-specific Redis key. Concurrent identical calls share one promise. The provider has bounded retries and timeouts. A successful HTTP response still needs parsing, schema validation and constraint checks. I never treat model estimates as verified nutrition. If Redis fails the provider remains usable. If MongoDB fails readiness reports unavailable.
 
-I measured performance with synthetic recipes and an injected 40 ms provider. The median warm cache path took 0.512 ms compared with 43.423 ms for misses locally. That isolates cache behaviour from model variability. I also checked query plans, ran a real-browser flow and tested the non-root container. For multiple replicas I would revisit process-local coordination and introduce shared limits before increasing traffic.
+I measured performance with synthetic recipes and an injected 40 ms provider. The median warm cache path took 0.782 ms compared with 43.767 ms for misses locally. That isolates cache behaviour from model variability. I also checked query plans, ran a real-browser flow and tested the non-root container. For multiple replicas I would revisit process-local coordination and introduce shared limits before increasing traffic.
 
 ## Walkthrough
 
@@ -57,7 +57,7 @@ Start at frontend/src/App.jsx for session initialization, then Kitchen.jsx for g
 27. **Why avoid embeddings?** Exact ingredient membership is explainable and inexpensive for a 100-recipe candidate window. Semantic similarity can introduce false matches.
 28. **How would you reach 10,000 users?** First estimate active concurrency and requests per user. Profile pool saturation, bcrypt time, index size, provider quotas and cache hit ratio. Add shared limits, cursor pagination and replicas as measurements justify. Free inference limits constrain growth.
 29. **What does the benchmark prove?** It measures local coordination and caching overhead under controlled inputs. It gives no guarantee about hosted throughput or real inference speed.
-30. **How did you reduce JavaScript?** Removed unused effects libraries, loaded the kitchen route separately and compared production Vite output from the same checkout lineage.
+30. **How did you reduce JavaScript?** React lazy-loads authenticated screens. I report the Vite entry chunk separately from deferred JavaScript, fonts and images.
 31. **How do you evaluate AI changes?** Run synthetic guard fixtures, then compare candidate prompts on a reviewed dataset for validity, ingredient coverage and dietary errors. Human review remains essential.
 32. **What is the main consistency risk?** Two tabs updating the same recipe can lose changes. Add optimistic version checks before saving edits.
 33. **What would you improve first?** Aggregate existing rejection codes without logging user input. Use that evidence to improve ingredient normalization and provider compatibility.
@@ -71,8 +71,11 @@ Start at frontend/src/App.jsx for session initialization, then Kitchen.jsx for g
 
 40. **Why can HTTP 200 still fail generation?** A successful response may contain malformed JSON or a recipe that misses the requested time, servings, diet or estimated nutrition. Validate before caching and give the user a specific adjustment when a correction fails.
 
-## Resume bullets
+## How to explain the evidence
 
-- Built a React 19 and Express 5 recipe assistant with owner-scoped MongoDB queries, JWT cookie sessions and explainable pantry recommendations.
-- Implemented Redis caching and in-process request coalescing, reducing 20 concurrent identical requests to one mocked provider call in a local benchmark.
-- Reduced initial production JavaScript by 55.4% and verified 28 backend tests, three Playwright tests and a non-root Docker smoke test.
+- A local burst of 20 identical requests produced one simulated provider call. This demonstrates same-process deduplication for a shared key.
+- The warm median measures local Redis and service overhead. The miss includes an injected 40 ms delay. Neither is a hosted model latency measurement.
+- The 246.52 kB entry chunk compresses to 80.11 kB with gzip. Deferred routes and media add separate requests.
+- The public readiness check confirms dependency connectivity at the time of the request. It does not establish availability over time.
+
+[Reproduce the measurements](BENCHMARKS.md) · [Testing strategy](TESTING.md) · [Production deployment](DEPLOYMENT.md)
