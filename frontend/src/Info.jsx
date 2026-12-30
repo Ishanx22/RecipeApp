@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { api } from "./api";
 const github = "https://github.com/Ishanx22",
-  repo = github + "/RecipeApp";
+  repo = github + "/RecipeGenie";
 function Developer() {
   return (
     <section className="maker">

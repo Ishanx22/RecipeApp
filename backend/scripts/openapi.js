@@ -35,13 +35,39 @@ function route(method, path, summary, body, status = 200, publicRoute = false) {
   if (path === "/api/recipes" && method === "get")
     for (const [name, field] of Object.entries(schema(query).properties))
       parameters.push({ name, in: "query", schema: field });
+  const optionalSession = path === "/api/auth/me" && method === "get";
+  if (optionalSession)
+    parameters.push({
+      name: "optional",
+      in: "query",
+      schema: { type: "string", enum: ["1"] },
+      description: "Allow an absent cookie and return a null user.",
+    });
   paths[path] ??= {};
   paths[path][method] = {
     summary,
     parameters,
-    security: publicRoute ? [] : [{ session: [] }],
+    security: publicRoute
+      ? []
+      : optionalSession
+        ? [{ session: [] }, {}]
+        : [{ session: [] }],
     responses: {
       [status]: { description: summary },
+      ...(path.startsWith("/api/generate")
+        ? {
+            422: {
+              description:
+                "The request conflicts or a generated recipe missed a constraint.",
+            },
+            429: { description: "Request limit reached." },
+            502: {
+              description:
+                "Generation failed or the result could not be validated.",
+            },
+            504: { description: "Generation deadline expired." },
+          }
+        : {}),
       default: { description: "Error envelope described in API.md" },
     },
     ...(body
@@ -107,7 +133,12 @@ route(
 route("get", "/api/share/{token}", "Public read-only recipe", null, 200, true);
 const spec = {
   openapi: "3.1.0",
-  info: { title: "Recipe Genie", version: "2.0.0" },
+  info: {
+    title: "Recipe Genie",
+    version: "1.0.0",
+    description:
+      "Cookie-authenticated cooking API. Use the same origin for browser requests.",
+  },
   components: {
     securitySchemes: {
       session: { type: "apiKey", in: "cookie", name: "rg_session" },

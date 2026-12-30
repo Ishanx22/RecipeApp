@@ -127,9 +127,9 @@ test("assistant owns context and turns, handles failure and clear, sharing can b
   assert.equal(context.history.length, 1);
   await a
     .patch("/api/auth/me")
-    .send({ shopping: ["rice"] })
+    .send({ unrecognized: ["rice"] })
     .expect(400);
-  await a.get("/api/recipes/dashboard").expect(400);
+  await a.get("/api/recipes/invalid-id").expect(400);
   await b.delete("/api/assistant").expect(204);
   assert.equal((await a.get("/api/assistant")).body.turns.length, 4);
   await a.delete("/api/assistant").expect(204);

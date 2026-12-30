@@ -179,12 +179,12 @@ test("personalized generation needs ingredient overlap", () => {
 });
 
 import { preferences } from "../src/schemas/recipe.js";
-test("profile compatibility hides discontinued fields and incompatible proteins", () => {
+test("profile allowlist ignores unknown fields and incompatible proteins", () => {
   assert.deepEqual(
     preferences({
       diet: "Vegan",
       proteins: ["Chicken", "Lentils", "Paneer"],
-      plan: [{}],
+      unknown: [{}],
       pantry: ["rice"],
     }),
     { diet: "Vegan", proteins: ["Lentils"] },

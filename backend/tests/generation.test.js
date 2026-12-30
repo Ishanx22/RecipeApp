@@ -145,7 +145,7 @@ test("generation validates input and handles malformed AI output", async () => {
     .expect(422);
   assert.equal(rejected.body.code, "protein");
   assert.equal(attempts, 4);
-  await agent.post("/api/photos").send({}).expect(404);
+  await agent.post("/api/unknown").send({}).expect(404);
   let providerCalls = 0;
   globalThis.fetch = async () => {
     providerCalls++;

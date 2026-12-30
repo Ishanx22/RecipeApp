@@ -320,7 +320,7 @@ export default function App() {
         <Brand />
         <Link to="/about">About</Link>
         <Link to="/contact">Contact</Link>
-        <a href="https://github.com/Ishanx22/RecipeApp">GitHub ↗</a>
+        <a href="https://github.com/Ishanx22/RecipeGenie">GitHub ↗</a>
       </footer>
       <div className={toast ? "toast" : ""} role="status">
         {toast}
